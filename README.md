@@ -1,183 +1,177 @@
-# EnglishAI
+# englishai
 
-EnglishAI is a symbolic English parser and reasoning engine written in Python.
+A small Python library that reads simple English statements, remembers what they mean, and answers questions about them. It uses parsing and logical rules, not machine learning, and needs only the standard library.
 
-Instead of using statistical prediction, EnglishAI tries to represent language using explicit symbolic structures and grammar rules.
+It keeps apart what is **true**, what someone **thinks** and what someone **says**, so it can tell when a person is mistaken or lying.
 
-The project is experimental and under active development.
+## Setup
 
-## Code Example for Demonstration
-
-```py
-from englishai import code, decode, answer
-s = "my mother's mother's daughter was mary"
-eq = code(s)
-print(f"EQUATION: {eq}\nSENTENCE: {s}\nSENTENCE AFTER DECODING EQUATION IN PRESENT TENSE: {decode(eq)}")
-print()
-# basic question answerer based on context
-question_context = [
-    ("who are you", "i am your father. you are a boy."),
-    ("is mary alive", "your father is my father. your mother is my mother. you are mary. i killed my sister"),
-    ("am i alive", "am alive i"), # invalid sentence
-    ("am i alive", "i killed john"),
-    ("who is my mother", "my mother's mother's daughter is mary"),
-    ("is bob alive", "i am your father. my son is bob. i killed my son."),
-    ("who is john", "john is my mother."), # john is a boy name and boys can't be mother
-    ("is john alive", "i kills john's father"), # wrong grammar
-    ("is john alive", "she kills john's father"), # corrected grammar
-]
-for question, context in question_context:
-  try:
-    out = answer(question, context)
-  except:
-    out = None
-  print(f"CONTEXT: {context}")
-  print(f"QUESTION: {question} ?")
-  if out is not None:
-    print(f"ANSWER: {'{'+', '.join(out)+'}' if isinstance(out, list) else out}")
-  else:
-    print("ANSWER: the reasoning proves that the context is contradictory / grammar error / incorrect format or spelling error / unsupported sentence or out of vocabulary")
-  print()
-```
-
-## Output of the Code
+There is nothing to install with pip. Keep the `englishai` folder next to your script, or start Python in the folder that contains it.
 
 ```
-EQUATION: equal(daughter(mother(mother(i))),mary)
-SENTENCE: my mother's mother's daughter was mary
-SENTENCE AFTER DECODING EQUATION IN PRESENT TENSE: my mother's mother's daughter is mary
-
-CONTEXT: i am your father. you are a boy.
-QUESTION: who are you ?
-ANSWER: {i, your son}
-
-CONTEXT: your father is my father. your mother is my mother. you are mary. i killed my sister
-QUESTION: is mary alive ?
-ANSWER: no
-
-CONTEXT: am alive i
-QUESTION: am i alive ?
-ANSWER: the reasoning proves that the context is contradictory / grammar error / incorrect format or spelling error / unsupported sentence or out of vocabulary
-
-CONTEXT: i killed john
-QUESTION: am i alive ?
-ANSWER: yes
-
-CONTEXT: my mother's mother's daughter is mary
-QUESTION: who is my mother ?
-ANSWER: {your mother, mary, mary's mother's daughter}
-
-CONTEXT: i am your father. my son is bob. i killed my son.
-QUESTION: is bob alive ?
-ANSWER: no
-
-CONTEXT: john is my mother.
-QUESTION: who is john ?
-ANSWER: the reasoning proves that the context is contradictory / grammar error / incorrect format or spelling error / unsupported sentence or out of vocabulary
-
-CONTEXT: i kills john's father
-QUESTION: is john alive ?
-ANSWER: the reasoning proves that the context is contradictory / grammar error / incorrect format or spelling error / unsupported sentence or out of vocabulary
-
-CONTEXT: she kills john's father
-QUESTION: is john alive ?
-ANSWER: yes
+myproject/
+├── main.py
+└── englishai/
 ```
 
-## Demonstration of Version 2 which is in Development
+If another copy of `englishai` is installed in `site-packages`, check which one you are running:
 
-```py
-from englishai.version2 import *
-s = """
-john is my father
-i want to kill john
-mary killed john
-
-what do i want
-who killed john
-
-
-i killed my mother
-alice is my sister
-alice's mother is mary
-
-is mary alive
-
-
-mary is my mother
-alice is my sister
-i killed alice's mother
-bob knows that john knows that my mother is dead
-bob thinks that i am a girl
-
-does bob know that mary is dead
-does bob know that john know that mary is dead
-is mary alive
-do i know that mary is dead
-does bob think that i am a boy
-does bob think that i am a girl
-
-
-john is your father
-mary is your mother
-john is my father
-mary is my mother
-you are a girl
-bob is your brother
-
-who is my sister
-who is my brother
-
-
-john is your father
-mary is your mother
-you are my sister
-you are alice
-i am a boy
-you want to kill me
-
-who am i
-who are you
-who is john
-who is mary
-who is alice's brother
-do you want to kill alice's brother
-is john a boy
-is mary a girl
-are you john's son
-is mary your mother
-am i your brother
-"""
-print(answer(s))
+```python
+import englishai
+print(englishai.__file__)
 ```
 
-## Output of the code
+## Quick start
+
+```python
+import englishai
+
+print(englishai.answer("""mary is john's mother
+
+is john mary's son
+who is mary"""))
+```
+
+Output:
 
 ```
-you want to kill john, you want john to be dead
-mary
-
-False
-
 True
-True
-False
-True
-False
-True
-
-i, john's daughter, mary's daughter, your sister, bob's sister
-bob, john's son, my brother, mary's son, your brother
-
-you, john's son, my brother, alice's brother, mary's son
-i, alice, john's daughter, mary's daughter, your sister
-john, my father, alice's father, your father
-mary, my mother, alice's mother, your mother
-you, john's son, my brother, alice's brother, mary's son
-True
-True
-True
-False
-True
-True
+mary is john's mother
 ```
+
+## Chatbot
+
+```python
+englishai.chatbot()
+```
+
+```
+you> I am John.
+bot> okay.
+you> I am your father.
+bot> okay.
+you> Who am I?
+bot> you are john and my father
+```
+
+In what you type, "i" means you and "you" means the program.
+
+| Command | What it does |
+|---|---|
+| `help` | Show examples |
+| `memory` | Show what you told it and the facts it holds |
+| `undo` | Forget the last accepted statement |
+| `reset` | Forget everything |
+| `bye` | Leave (`exit` and `quit` also work) |
+
+## The `answer` function
+
+`answer(text, return_table=False)`
+
+- Write the statements, **one blank line**, then the questions, one per line.
+- **Two blank lines** start a new, separate problem.
+- Use lower case. (The chatbot accepts capitals and punctuation; `answer` is best given plain lower case.)
+- A statement it cannot accept is reported as `rejected: ... (reason)`.
+- With `return_table=True` you get `(answers, table)`, or a list of tables if there are several problems.
+
+## Working with a `Table`
+
+A `Table` is the memory. `code` turns a sentence into a tree.
+
+```python
+from englishai import Table, code
+
+t = Table()
+t.context(code("john is my father"))     # True: accepted
+t.question(code("is john a boy"))        # True
+t.ask(code("who is john"))               # ['john', 'your father']
+t.context(code("john is a girl"))        # None: rejected
+t.last_error                             # 'contradicts what I already know'
+```
+
+`question` returns `True`, `False` or `None`. **`None` means unknown**, not false.
+
+## What you can say
+
+| Kind | Examples |
+|---|---|
+| Family | `mary is my mother`, `john is bob's father`, `lucy is my sister` |
+| Identity and gender | `i am john`, `i am a boy` |
+| Events and states | `john kills mary`, `john dies`, `john is alive` |
+| Other verbs | `john loves mary`, `john sees mary`, `i want to die` |
+| Negation | `mary is not dead`, `lucy is not my sister`, `john does not kill mary` |
+| Knowledge and belief | `i know that mary is dead`, `john thinks that mary is alive` |
+| Speech | `john says that mary is alive` |
+
+Questions:
+
+- Yes or no: `is mary dead`, `am i your brother`, `does john know that mary is dead`
+- Who: `who is mary`, `who am i`, `who killed mary`
+- What: `what does john know`, `what does john think`, `what does john say`, `what do i want`
+- Mistakes and lies: `is john lying`, `who is mistaken`, `what is john wrong about`
+
+## Truth, belief and lies
+
+| You say | englishai treats it as |
+|---|---|
+| `mary is dead` | A fact |
+| `john knows that ...` | A fact that John also knows |
+| `john thinks that ...` | John's belief, which may be wrong |
+| `john says that ...` | A claim, neither true nor necessarily believed |
+
+- **Mistaken** (also "wrong" or "deluded"): he thinks something that is false.
+- **Lying:** he says something that he himself thinks is false.
+
+```
+john thinks that mary is dead
+john says that mary is alive
+
+is john lying              ->  True
+what is john lying about   ->  mary is alive
+is mary alive              ->  None
+```
+
+## Tests
+
+```python
+englishai.test()     # returns True if everything passes
+```
+
+This runs the unit tests in `test_englishai.py` and the question list in `big_tests.py`.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `code.py` | English to tree |
+| `decode.py` | Tree to English phrases |
+| `base.py` | `TreeNode` and tree helpers |
+| `infer.py` | Memory and reasoning |
+| `rules.txt` | Family, gender, life and death rules |
+| `ai.py` | `answer` and "who" sentences |
+| `chat.py` | Chatbot |
+| `testing.py` | `test()` |
+
+## Extending it
+
+Many rules can be added in `rules.txt` without changing Python. For example:
+
+```
+IF x kills y
+ TRUE
+  ASSERT y is dead
+```
+
+New **words** usually need to be added in `code.py`, and names and relations also in `decode.py`. Names listed after `DISTINCT` in `rules.txt` are assumed to be different people.
+
+Run `englishai.test()` after any change.
+
+## Limitations
+
+- The vocabulary is small. Known names are alice, bob, david, emma, james, john, lucy, mary, michael and sarah.
+- `john is my friend` is not supported yet.
+- There is no sense of time, so a belief cannot change later.
+- A "delusion" is treated as any false belief.
+- Nothing is saved when the program closes.
+- It cannot yet explain why it gave an answer.
+- It slows down as the number of people grows, because rules are tried on every combination.

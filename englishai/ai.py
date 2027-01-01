@@ -1,43 +1,73 @@
 from .code import *
 from .infer import *
-def swap_i_you(node):
-    if node is None:
-        return None
-    node.children = [
-        swap_i_you(child)
-        for child in node.children
-    ]
-    if node.children == []:
-        if node.name == "i":
-            return TreeNode("you")
-        elif node.name == "you":
-            return TreeNode("i")
-    return node
-def assume_gender(table):
-    output = []
-    for key, item in table.table_entry_list.items():
-        if len(item.gender) == 2 and len(item.entry) != 0: 
-            out = TreeNode(item.entry[0])
-            output += [out.fx("girl"), out.fx("boy")]
-    return list(set(output))
-def answer(question, conversation=""):
-    c = conversation.split(".")
-    c = [item.strip() for item in c]
-    c = [item for item in c if item.replace(" ","") != ""]
-    table = Table()
-    a = [code(item) for item in c]
-    q = code(question)
-    for item in a:
-        table.process_entry()
-        out = table.equate(item)
-        if out is None:
-            return None
-    table.create_new_nodes = False
-    table.process_entry()
-    out = table.lambda_compute(q)
-    if not isinstance(out, list):
-        out = [out]
-    out = [actor_to_phrase(swap_i_you(item)) for item in out]
-    if len(out) == 1:
-        return out[0]
+from .code import _be
+
+
+def _join(items):
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def describe_who(table, target, found):
+    """Turn the list from Table.ask() into a sentence: "you are john and my father"."""
+    asked = swap_pronouns(target)
+    subject = term_text(asked)
+    # if the answer includes a speaker, talk about "you" or "i" directly
+    for person in ("you", "i"):
+        if person in found:
+            asked, subject = TreeNode(person), person
+            break
+    others = [x for x in found if x != subject]
+    if not others:
+        if asked.children:
+            return f"i do not know who {subject} is"
+        return f"i know nothing more about {'me' if subject == 'i' else subject}"
+    verb = _be(asked)
+    # several descriptions can fit one person, so count distinct names
+    names = [x for x in others if " " not in x]
+    if asked.name in table.relations and len(names) > 1:
+        subject, verb = subject + "s", "are"
+    return f"{subject} {verb} {_join(others)}"
+
+
+def _parse(sentence):
+    try:
+        return code(sentence)
+    except Exception as e:
+        return str(e) or "could not parse"
+
+
+def answer(text, return_table=False):
+    """Answers one line per question.  Rejected statements are reported first."""
+    def helper(block):
+        context, question = block.strip().split("\n\n")
+        context, question = context.strip().splitlines(), question.strip().splitlines()
+        t = Table()
+        lines = []
+        for item in context:
+            eq = _parse(item)
+            if not isinstance(eq, TreeNode):
+                lines.append(f"rejected: {item} (not understood: {eq or 'no meaning found'})")
+            elif not t.context(eq):
+                lines.append(f"rejected: {item} ({t.last_error})")
+        for item in question:
+            eq = _parse(item)
+            if not isinstance(eq, TreeNode):
+                lines.append(f"not understood: {item} ({eq or 'no meaning found'})")
+            elif eq.name in ["query", "who"]:
+                found = t.ask(eq)
+                if found is None:
+                    lines.append("None")
+                elif eq.name == "who":
+                    lines.append(describe_who(t, eq.children[0], found))
+                else:
+                    lines.append(", ".join(found))
+            else:
+                lines.append(str(t.question(eq)))
+        return "\n".join(lines), t
+
+    results = [helper(block) for block in text.strip().split("\n\n\n")]
+    out = "\n\n".join(r[0] for r in results)
+    if return_table:
+        tables = [r[1] for r in results]
+        return out, tables[0] if len(tables) == 1 else tables
     return out

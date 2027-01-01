@@ -1,6 +1,8 @@
 from .base import *
 import itertools
 import copy
+
+
 def combine_relation(node):
     node.children = [
         combine_relation(c)
@@ -19,6 +21,8 @@ def combine_relation(node):
         child.name + "-friend",
         child.children
     )
+
+
 def parse_noun_phrase(words):
     if not words:
         return None, None
@@ -28,7 +32,7 @@ def parse_noun_phrase(words):
         "my", "your", "his",
         "her", "our", "their",
         "myself", "yourself", "herself", "himself", "themselves", "ourselves",
-        "father", "mother", "mom",
+        "father", "mother", "mom", "dad", "papa", "mama",
         "brother", "sister",
         "son", "daughter",
         "friend",
@@ -38,7 +42,6 @@ def parse_noun_phrase(words):
         "him",
         "them",
         "us",
-        "myself",
         "men",
         "women",
         "children",
@@ -58,7 +61,8 @@ def parse_noun_phrase(words):
         "david",
         "james",
         "sarah",
-        "emma"
+        "emma",
+        "x", "y", "z", "w"
     }
     pronoun_map = {
         "your": "you",
@@ -72,9 +76,8 @@ def parse_noun_phrase(words):
         "him": "he",
         "them": "they",
         "us": "we",
-        "herself":"she",
-        "himself":"he",
-        "myself":"i"
+        "herself": "she",
+        "himself": "he",
     }
     pronoun_number = {
         "i": "singular",
@@ -95,6 +98,7 @@ def parse_noun_phrase(words):
         "teeth": "tooth",
         "feet": "foot"
     }
+
     def singularize(w):
         if w in irregular_plural:
             return irregular_plural[w], True
@@ -105,6 +109,7 @@ def parse_noun_phrase(words):
         if w.endswith("s") and not w.endswith("ss") and len(w) > 1:
             return w[:-1], True
         return w, False
+
     def atom(w):
         if w == "'s":
             return None, None
@@ -133,6 +138,7 @@ def parse_noun_phrase(words):
             singular,
             "plural" if is_plural else "singular"
         )
+
     clean = []
     numbers = []
     for w in words:
@@ -147,6 +153,8 @@ def parse_noun_phrase(words):
         node = node.fx(w)
     head_number = numbers[-1]
     return node, head_number
+
+
 def has_branch(node, name):
     if node is None:
         return False
@@ -156,20 +164,26 @@ def has_branch(node, name):
         if has_branch(child, name):
             return True
     return False
+
+
 def parse_adjective(words):
+    if not words:
+        raise ValueError("Invalid adjective: <empty>")
     word = words[0]
     vocabulary = {
-        "happy":"happy",
-        "sad":"sad",
-        "alive":"live",
-        "dead":"die"
+        "happy": "happy",
+        "sad": "sad",
+        "alive": "live",
+        "dead": "die"
     }
     w = word.lower()
-    if w not in vocabulary.keys() or len(words)!=1:
+    if w not in vocabulary.keys() or len(words) != 1:
         raise ValueError(
             f"Invalid adjective: {word}"
         )
     return vocabulary[w]
+
+
 def actor(words):
     node, number = parse_noun_phrase(words)
     node = combine_relation(node)
@@ -226,6 +240,8 @@ def actor(words):
         "person": person,
         "form": form
     }
+
+
 def aux_verb(word_list):
     if not word_list:
         return None
@@ -266,14 +282,106 @@ def aux_verb(word_list):
             "person": ["1st", "2nd", "3rd"]
         }
     raise ValueError(
-            f"Invalid verb vocabulary: {w}"
-        )
+        f"Invalid verb vocabulary: {w}"
+    )
+
+
 class Speech:
     def __init__(self):
         self.pronoun_map = {}
         self.sentence = []
-    def listen_word(word):
+
+    def listen_word(self, word):
         pass
+
+
+# ---------------------------------------------------------------------------
+# verbs
+# ---------------------------------------------------------------------------
+VERB_VOCAB = {
+    "eat", "go", "see", "give",
+    "take", "run", "die",
+    "come", "do", "have",
+    "walk", "study", "kill", "want",
+    "love", "hate", "help",
+    "tell", "say", "know", "knew", "known", "think", "thought",
+    "ate", "went", "gone", "told", "tells",
+    "saw", "seen",
+    "gave", "given",
+    "took", "taken",
+    "ran", "died",
+    "came",
+    "did", "done",
+    "had",
+    "has",
+    "does"
+}
+
+VERB_IRREGULAR = {
+    "ate": ("eat", "past"),
+    "went": ("go", "past"),
+    "gone": ("go", "past"),
+    "saw": ("see", "past"),
+    "seen": ("see", "past"),
+    "gave": ("give", "past"),
+    "given": ("give", "past"),
+    "took": ("take", "past"),
+    "taken": ("take", "past"),
+    "ran": ("run", "past"),
+    "told": ("tell", "past"),
+    "said": ("say", "past"),
+    "knew": ("know", "past"),
+    "known": ("know", "past"),
+    "thought": ("think", "past"),
+    "tells": ("tell", "present", ["3rd"], "singular"),
+    "says": ("say", "present", ["3rd"], "singular"),
+    "died": ("die", "past"),
+    "dies": ("die", "present", ["3rd"], "singular"),
+    "came": ("come", "past"),
+    "did": ("do", "past"),
+    "done": ("do", "past"),
+    "had": ("have", "past"),
+    "has": ("have", "present", ["3rd"], "singular"),
+    "does": ("do", "present", ["3rd"], "singular"),
+}
+
+
+def _first_known(candidates):
+    for c in candidates:
+        if c and c in VERB_VOCAB:
+            return c
+    return None
+
+
+def _doubled(stem):
+    if len(stem) >= 2 and stem[-1] == stem[-2]:
+        return stem[:-1]
+    return None
+
+
+def _root_ing(stem):
+    if stem in ("dy", "ly"):
+        return _first_known([stem[:-1] + "ie"])
+    return _first_known([stem, stem + "e", _doubled(stem)])
+
+
+def _root_ed(stem):
+    return _first_known([
+        stem,
+        stem + "e",
+        _doubled(stem),
+        stem[:-1] + "y" if stem.endswith("i") else None,
+    ])
+
+
+def _root_s(verb):
+    return _first_known([
+        verb[:-3] + "y" if verb.endswith("ies") else None,
+        verb[:-2],
+        verb[:-1],
+    ])
+
+
 def parse_verb(words):
     if not words:
         return None
@@ -282,175 +390,56 @@ def parse_verb(words):
             f"Verb parser accepts exactly one word: {words}"
         )
     verb = words[0].lower()
-    vocabulary = {
-        "eat", "go", "see", "give",
-        "take", "run", "die",
-        "come", "do", "have",
-        "walk", "study", "kill", "want",
-        "love", "hate", "help",
-        "ate", "went", "gone", "told", "tells", "tell",
-        "saw", "seen",
-        "gave", "given",
-        "took", "taken",
-        "ran", "died",
-        "came",
-        "did", "done",
-        "had",
-        "has",
-        "does"
-    }
-    irregular = {
-        "ate": ("eat", "past"),
-        "went": ("go", "past"),
-        "gone": ("go", "past"),
-        "saw": ("see", "past"),
-        "seen": ("see", "past"),
-        "gave": ("give", "past"),
-        "given": ("give", "past"),
-        "took": ("take", "past"),
-        "taken": ("take", "past"),
-        "ran": ("run", "past"),
-        "told": ("tell", "past"),
-        "tells": ("tell", "present"),
-        "died": ("die", "past"),
-        "dies": ("die", "present"),
-        "came": ("come", "past"),
-        "did": ("do", "past"),
-        "done": ("do", "past"),
-        "had": ("have", "past"),
-        "has": (
-            "have",
-            "present",
-            ["3rd"],
-            "singular"
-        ),
-        "does": (
-            "do",
-            "present",
-            ["3rd"],
-            "singular"
-        )
-    }
-    def estimate_root(v):
-        if v in irregular:
-            return irregular[v][0]
-        if v.endswith("ing"):
-            stem = v[:-3]
-            if stem in ["dy", "ly"]:
-                return stem[:-1] + "ie"
-            if len(stem) >= 2 and stem[-1] == stem[-2] and stem not in ["kill"]:
-                stem = stem[:-1]
-            return stem
-        if v.endswith("ed"):
-            return v[:-2]
-        if v.endswith("ied"):
-            return v[:-3] + "y"
-        if v.endswith("ies"):
-            return v[:-3] + "y"
-        if v.endswith("es"):
-            if len(v) > 3 and v[-3] not in "aeiou":
-                return v[:-2]
-            return v[:-1]
-        if v.endswith("s") and not v.endswith("ss"):
-            return v[:-1]
-        return v
-    estimated = estimate_root(verb)
-    if (
-        verb not in vocabulary
-        and estimated not in vocabulary
-    ):
-        raise ValueError(
-            f"Invalid verb vocabulary: {verb}"
-        )
-    if verb in irregular:
-        data = irregular[verb]
-        if len(data) == 2:
-            root, tense = data
-            return {
-                "root": root,
-                "tense": tense,
-                "person": ["1st", "2nd", "3rd"],
-                "number": ['plural', 'singular'],
-                "continuous": False
-            }
-        root, tense, person, number = data
+
+    def result(root, tense, person=None, number=None, continuous=False):
         return {
             "root": root,
             "tense": tense,
-            "person": person,
-            "number": [number],
-            "continuous": False
+            "person": person or ["1st", "2nd", "3rd"],
+            "number": number or ["plural", "singular"],
+            "continuous": continuous
         }
-    if verb.endswith("ing"):
-        stem = verb[:-3]
-        if (
-            len(stem) >= 2
-            and stem[-1] == stem[-2]
-            and stem not in ["kill"]
-        ):
-            stem = stem[:-1]
-        root = None
-        if stem in ["dy", "ly"]:
-            root = stem[:-1]+"ie"
-        else:
-            root = stem
-        return {
-            "root": root,
-            "tense": "present",
-            "person": ["1st", "2nd", "3rd"],
-            "number": ['plural', 'singular'],
-            "continuous": True
-        }
-    if verb.endswith("ied"):
-        return {
-            "root": verb[:-3] + "y",
-            "tense": "past",
-            "person": ["1st", "2nd", "3rd"],
-            "number": ['plural', 'singular'],
-            "continuous": False
-        }
-    if verb.endswith("ed"):
-        return {
-            "root": verb[:-2],
-            "tense": "past",
-            "person": ["1st", "2nd", "3rd"],
-            "number": ['plural', 'singular'],
-            "continuous": False
-        }
-    if verb.endswith("ies"):
-        return {
-            "root": verb[:-3] + "y",
-            "tense": "present",
-            "person": ["3rd"],
-            "number": ["singular"],
-            "continuous": False
-        }
-    if verb.endswith("es"):
-        return {
-            "root": verb[:-2],
-            "tense": "present",
-            "person": ["3rd"],
-            "number": ["singular"],
-            "continuous": False
-        }
+
+    if verb in VERB_IRREGULAR:
+        data = VERB_IRREGULAR[verb]
+        if len(data) == 2:
+            return result(*data)
+        root, tense, person, number = data
+        return result(root, tense, person, [number])
+
+    if verb in VERB_VOCAB:
+        return result(verb, "present")
+
+    if verb.endswith("ing") and len(verb) > 4:
+        root = _root_ing(verb[:-3])
+        if root:
+            return result(root, "present", continuous=True)
+
+    if verb.endswith("ed") and len(verb) > 3:
+        root = _root_ed(verb[:-2])
+        if root:
+            return result(root, "past")
+
     if verb.endswith("s") and not verb.endswith("ss"):
-        return {
-            "root": verb[:-1],
-            "tense": "present",
-            "person": ["3rd"],
-            "number": ["singular"],
-            "continuous": False
-        }
-    return {
-        "root": verb,
-        "tense": "present",
-        "person": ["1st", "2nd", "3rd"],
-        "number": ["singular", "plural"],
-        "continuous": False
-    }
+        root = _root_s(verb)
+        if root:
+            return result(root, "present", ["3rd"], ["singular"])
+
+    raise ValueError(
+        f"Invalid verb vocabulary: {verb}"
+    )
+
+
+ATTITUDE_VERBS = {"know", "think", "want", "say"}
+THAT_VERBS = {"know", "think", "say"}
+WANT_VERBS = {"want"}
+DO_AUX = ("do", "does", "did")
+PRONOUNS = ["she", "he", "i", "we", "they", "you"]
 VALID_NOUNS = {
-    "boy", "girl"
+    "boy", "girl", "father", "mother", "friend"
 }
+
+
 def validate_noun(word):
     w = word.lower()
     if w in VALID_NOUNS:
@@ -465,6 +454,8 @@ def validate_noun(word):
     if w in irregular_plural:
         return True
     return False
+
+
 NON_NOUN_BLOCKLIST = {
     "is", "are", "am", "was", "were", "be", "been", "being",
     "do", "does", "did",
@@ -476,9 +467,13 @@ NON_NOUN_BLOCKLIST = {
     "see", "saw", "seen",
     "kill", "killed", "killing"
 }
+
+
 def parse_category(words):
     if not words:
         return None
+    if len(words) > 2 or (len(words) == 2 and words[0].lower() not in ("a", "an")):
+        raise ValueError(f"Invalid noun phrase: {' '.join(words)}")
     word = words[-1].lower()
     if word in NON_NOUN_BLOCKLIST:
         raise ValueError(f"Invalid noun (verb detected): {word}")
@@ -509,7 +504,9 @@ def parse_category(words):
             "root": word[:-1],
             "number": "plural"
         }
-    return None
+    return {"root": word, "number": "singular"}
+
+
 SYNONYMS = {
     "boy": "boy",
     "man": "boy",
@@ -538,6 +535,8 @@ SYNONYMS = {
     "they": "they",
     "them": "they"
 }
+
+
 def normalize_synonyms(node):
     if node is None:
         return None
@@ -547,6 +546,8 @@ def normalize_synonyms(node):
         for child in node.children
     ]
     return node
+
+
 def split_sentence(words):
     results = []
     n = len(words)
@@ -557,42 +558,44 @@ def split_sentence(words):
     def valid_actor(chunk):
         try:
             return actor(chunk) is not None
-        except:
+        except Exception:
             return False
 
     def valid_adjective(chunk):
         try:
             return parse_adjective(chunk) is not None
-        except:
+        except Exception:
             return False
 
     def valid_aux(chunk):
         try:
             return aux_verb(chunk) is not None
-        except:
+        except Exception:
             return False
 
     def valid_noun(chunk):
         try:
             return parse_category(chunk) is not None
-        except:
+        except Exception:
             return False
 
     def valid_verb(chunk):
         try:
             return parse_verb(chunk) is not None
-        except:
+        except Exception:
             return False
 
-    # Specific grammar rules (excluding fallback)
     parsers = [
         ("actor", valid_actor),
         ("aux", valid_aux),
         ("verb", valid_verb),
         ("to", lambda x: valid_given("to", x)),
+        ("be", lambda x: valid_given("be", x)),
         ("not", lambda x: valid_given("not", x)),
         ("that", lambda x: valid_given("that", x)),
         ("who", lambda x: valid_given("who", x)),
+        ("whom", lambda x: valid_given("whom", x)),
+        ("what", lambda x: valid_given("what", x)),
         ("noun", valid_noun),
         ("adjective", valid_adjective),
     ]
@@ -601,7 +604,8 @@ def split_sentence(words):
         if index >= n:
             for i in range(len(funcs) - 1):
                 if funcs[i] == "actor" and funcs[i + 1] == "actor":
-                    return
+                    if i == 0 or funcs[i - 1] != "aux":
+                        return
             results.append((splits[:], funcs[:]))
             return
 
@@ -609,17 +613,18 @@ def split_sentence(words):
             chunk = words[index:end]
             matched_any = False
 
-            # Try all standard grammar parsers
             for name, parser in parsers:
-                if parser(chunk):
-                    matched_any = True
-                    splits.append(chunk)
-                    funcs.append(name)
-                    recurse(end, splits, funcs)
-                    splits.pop()
-                    funcs.pop()
+                try:
+                    if parser(chunk):
+                        matched_any = True
+                        splits.append(chunk)
+                        funcs.append(name)
+                        recurse(end, splits, funcs)
+                        splits.pop()
+                        funcs.pop()
+                except Exception:
+                    pass
 
-            # Fallback: Tag as "sentence" ONLY if no other parser matched this chunk
             if not matched_any:
                 splits.append(chunk)
                 funcs.append("sentence")
@@ -629,6 +634,8 @@ def split_sentence(words):
 
     recurse(0, [], [])
     return results
+
+
 def combine_features(split, funcs):
     result = {
         "tense": None,
@@ -710,8 +717,216 @@ def combine_features(split, funcs):
         else []
     )
     return result
+
+
+def _bad_reflexive(subject_tree, obj_tree, word):
+    if obj_tree == subject_tree and obj_tree.name in PRONOUNS:
+        return len(word) <= 4 or word[-4:] != "self"
+    return False
+
+
+def _infinitive(subject, split, funcs):
+    if funcs == ["verb"]:
+        root = parse_verb(split[0])["root"]
+        if root in ("kill",):
+            return None
+        return TreeNode(root, [subject])
+    if funcs == ["verb", "actor"]:
+        root = parse_verb(split[0])["root"]
+        obj = actor(split[1])
+        if obj["form"] == "subject":
+            return None
+        if _bad_reflexive(subject, obj["tree"], split[1][0].lower()):
+            return None
+        return TreeNode(root, [subject, obj["tree"]])
+    if funcs == ["be", "adjective"]:
+        return subject.fx(parse_adjective(split[1]))
+    if funcs == ["be", "noun"]:
+        return subject.fx(parse_category(split[1])["root"])
+    return None
+
+
+def parse_want(split, funcs):
+    i = 0
+    question = False
+    if funcs[:1] == ["verb"] and split[0][0].lower() in DO_AUX:
+        question = True
+        i = 1
+    if len(funcs) < i + 3 or funcs[i] != "actor" or funcs[i + 1] != "verb":
+        return None
+    want_verb = parse_verb(split[i + 1])
+    if want_verb["root"] not in WANT_VERBS:
+        return None
+    if question and split[i + 1][0].lower() not in WANT_VERBS:
+        return None
+    wanter = actor(split[i])
+    if wanter["form"] == "object":
+        return None
+    j = i + 2
+    if funcs[j] == "actor":
+        who = actor(split[j])
+        if who["form"] == "subject":
+            return None
+        subject = who["tree"]
+        j += 1
+    else:
+        subject = wanter["tree"]
+    if j >= len(funcs) or funcs[j] != "to":
+        return None
+    content = _infinitive(subject, split[j + 1:], funcs[j + 1:])
+    if content is None:
+        return None
+    out = TreeNode("want", [wanter["tree"], content])
+    return out.fx("question") if question else out
+
+
+PLACEHOLDERS = ["lucy", "sarah", "emma", "david", "james", "michael"]
+
+
+def _has_node(tree, name):
+    return tree.name == name or any(_has_node(c, name) for c in tree.children)
+
+
+def _is_actor(words):
+    try:
+        return bool(words) and actor(words) is not None
+    except Exception:
+        return False
+
+
+def parse_wh(words):
+    lower = [w.lower() for w in words]
+    if len(lower) < 2 or lower[0] not in ("who", "whom", "what"):
+        return None
+    rest, rest_l = words[1:], lower[1:]
+    if lower[0] == "what":
+        if len(rest) >= 3 and rest_l[0] in DO_AUX:
+            try:
+                root = parse_verb([rest_l[-1]])["root"]
+                if root not in ATTITUDE_VERBS:
+                    return None
+                holder = actor(rest[1:-1])["tree"]
+            except ValueError:
+                return None
+            return normalize_synonyms(
+                TreeNode("query", [TreeNode(root, [holder, TreeNode("what")])])
+            )
+        return None
+    if rest_l[0] in DO_AUX:
+        statement = rest[1:]
+        if not statement:
+            return None
+        placeholder = next((p for p in PLACEHOLDERS if p not in lower), None)
+        statement = statement + [placeholder]
+    elif rest_l[0] in ("is", "are", "was", "were") and _is_actor(rest[1:]):
+        return None
+    else:
+        placeholder = next((p for p in PLACEHOLDERS if p not in lower), None)
+        statement = [placeholder] + rest
+    try:
+        inner = code(" ".join(statement))
+    except ValueError:
+        return None
+    if inner is None:
+        return None
+    inner = replace(inner, TreeNode(placeholder), TreeNode("who"))
+    if not _has_node(inner, "who"):
+        return None
+    return TreeNode("query", [inner])
+
+
+POSSESSIVE = {"i": "my", "you": "your", "he": "his", "she": "her",
+              "it": "its", "we": "our", "they": "their"}
+ADJECTIVE_OF = {"die": "dead", "live": "alive", "happy": "happy", "sad": "sad"}
+VERB_PAST = {"kill": "killed", "eat": "ate", "give": "gave", "take": "took",
+             "go": "went", "tell": "told", "say": "said", "come": "came",
+             "run": "ran", "walk": "walked", "see": "saw", "help": "helped"}
+OBJECT_PRONOUNS = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
+
+
+def term_text(t, object_form=False):
+    if not t.children:
+        name = t.name
+        if object_form and name in OBJECT_PRONOUNS:
+            return OBJECT_PRONOUNS[name]
+        return name
+    owner = t.children[0]
+    if not owner.children and owner.name in POSSESSIVE:
+        own = POSSESSIVE[owner.name]
+    else:
+        own = term_text(owner) + "'s"
+    return f"{own} {t.name}"
+
+
+def _plural(t):
+    return not t.children and t.name in ("you", "we", "they")
+
+
+def _be(t):
+    if not t.children and t.name == "i":
+        return "am"
+    return "are" if _plural(t) else "is"
+
+
+def _present(root, t):
+    if (not t.children and t.name in ("i",)) or _plural(t):
+        return root
+    if root.endswith(("s", "sh", "ch", "x", "o")):
+        return root + "es"
+    if root.endswith("y") and root[-2:-1] not in "aeiou":
+        return root[:-1] + "ies"
+    return root + "s"
+
+
+def _article(word):
+    return ("an " if word[0] in "aeiou" else "a ") + word
+
+
+def _predicate(pred, t):
+    if pred in ADJECTIVE_OF:
+        return f"{_be(t)} {ADJECTIVE_OF[pred]}"
+    return f"{_be(t)} {_article(pred)}"
+
+
+def say_fact(fact):
+    kind = fact[0]
+    if kind == "equal":
+        return f"{term_text(fact[1])} {_be(fact[1])} {term_text(fact[2])}"
+    if kind == "link":
+        _, rel, owner, target = fact
+        return f"{term_text(target)} {_be(target)} {term_text(TreeNode(rel, [owner]))}"
+    if kind == "unary":
+        return f"{term_text(fact[2])} {_predicate(fact[1], fact[2])}"
+    _, rel, a, b = fact
+    verb = VERB_PAST.get(rel) or _present(rel, a)
+    return f"{term_text(a)} {verb} {term_text(b, object_form=True)}"
+
+
+def _to_clause(fact, holder):
+    kind = fact[0]
+    if kind == "unary":
+        subject, rest = fact[2], "be " + (
+            ADJECTIVE_OF.get(fact[1]) or _article(fact[1]))
+    elif kind == "binary":
+        subject, rest = fact[2], f"{fact[1]} {term_text(fact[3], object_form=True)}"
+    elif kind == "link":
+        subject = fact[3]
+        rest = f"be {term_text(TreeNode(fact[1], [fact[2]]))}"
+    else:
+        subject, rest = fact[1], f"be {term_text(fact[2])}"
+    if subject == holder:
+        return f"to {rest}"
+    return f"{term_text(subject, object_form=True)} to {rest}"
+
+
+def say_attitude(att, holder, fact):
+    h = f"{term_text(holder)} {_present(att, holder)}"
+    if att == "want":
+        return f"{h} {_to_clause(fact, holder)}"
+    return f"{h} that {say_fact(fact)}"
+
+
 def infer_equation2(split, funcs):
-    
     if funcs == ["actor", "verb", "actor", "that", "sentence"]:
         a = actor(split[0])["tree"]
         a2 = actor(split[2])["tree"]
@@ -721,9 +936,35 @@ def infer_equation2(split, funcs):
     if split[0] != ["who"] and combine_features(split[:2], funcs[:2])["valid"] is False:
         return None
     last_actor = None
-    
+    if funcs == ["actor", "verb", "that", "sentence"]:
+        root = parse_verb(split[1])["root"]
+        if root in THAT_VERBS:
+            try:
+                inner = code(" ".join(split[3]))
+            except ValueError:
+                return None
+            if inner is None:
+                return None
+            return TreeNode(root, [actor(split[0])["tree"], inner])
+    if (
+        funcs == ["verb", "actor", "verb", "that", "sentence"]
+        and split[0][0].lower() in DO_AUX
+    ):
+        root = parse_verb(split[2])["root"]
+        if root in THAT_VERBS:
+            try:
+                inner = code(" ".join(split[4]))
+            except ValueError:
+                return None
+            if inner is None:
+                return None
+            return TreeNode(root, [actor(split[1])["tree"], inner]).fx("question")
+    if funcs == ["aux", "actor", "actor"]:
+        a1 = actor(split[1])["tree"]
+        a2 = actor(split[2])["tree"]
+        return TreeNode("equal", [a1, a2]).fx("question")
     if funcs.count("actor") == 2:
-        if len(split)>=3 and funcs[-1] == "actor" and actor(split[-1])["form"] == "subject":
+        if len(split) >= 3 and funcs[-1] == "actor" and actor(split[-1])["form"] == "subject":
             return None
         lst = []
         for i in range(len(funcs)):
@@ -738,27 +979,12 @@ def infer_equation2(split, funcs):
         if actor(split[lst[0]])["tree"] == actor(split[lst[1]])["tree"] and last_actor["tree"].name in ["she", "he", "i", "we", "they", "you"]:
             if len(split[lst[1]][0]) <= 4 or split[lst[1]][0][-4:] != "self":
                 return None
-    if funcs == ["actor", "verb", "noun"]:
-        v = parse_verb(split[1])["root"]
-        a = actor(split[0])["tree"]
-        if parse_category(split[2])["root"] in ["friend"]:
-            return TreeNode(v, [a,TreeNode("lambda", [TreeNode("A"),\
-                                                      TreeNode("TRUE"),\
-                                                      TreeNode("equal", [actor(split[0])["tree"], TreeNode("A").fx(parse_category(split[2])["root"])]),\
-                                                      TreeNode("DELETE")])])
-        else:
-            return TreeNode(v, [a,TreeNode("lambda", [TreeNode("A"), TreeNode("A").fx(parse_category(split[2])["root"]), TreeNode("A"), TreeNode("DELETE")])])
-    if funcs == ["aux", "actor", "adjective"]:
-        a = actor(split[1])["tree"]
-        v = parse_adjective(split[2])
-        return TreeNode("lambda", [TreeNode("A"), TreeNode(v, [a]), TreeNode("yes"), TreeNode("no")])
+    want = parse_want(split, funcs)
+    if want is not None:
+        return want
     if funcs == ["who", "aux", "actor"]:
         a = actor(split[2])["tree"]
-        return TreeNode("lambda", [TreeNode("A"), TreeNode("equal", [TreeNode("A"), a]), TreeNode("A"), TreeNode("DELETE")])
-    if funcs == ["who", "verb", "actor"]:
-        v = parse_verb(split[1])["root"]
-        a = actor(split[2])["tree"]
-        return TreeNode("lambda", [TreeNode("A"), TreeNode(v, [TreeNode("A"), a]), TreeNode("A"), TreeNode("DELETE")])
+        return a.fx("who")
     if funcs == ["actor", "aux", "adjective"]:
         return actor(split[0])["tree"].fx(parse_adjective(split[2]))
     if funcs == ["actor", "aux", "not", "adjective"]:
@@ -768,14 +994,30 @@ def infer_equation2(split, funcs):
     if funcs == ["aux", "actor", "noun"]:
         a = actor(split[1])["tree"]
         v = parse_category(split[2])["root"]
-        return TreeNode("lambda", [TreeNode("A"), TreeNode(v, [a]), TreeNode("yes"), TreeNode("no")])
+        return TreeNode(v, [a]).fx("question")
+    if funcs == ["aux", "actor", "adjective"]:
+        a = actor(split[1])["tree"]
+        return a.fx(parse_adjective(split[2])).fx("question")
+    if (
+        funcs == ["verb", "actor", "verb", "actor"]
+        and split[0][0].lower() in DO_AUX
+    ):
+        a, b = actor(split[1])["tree"], last_actor["tree"]
+        return TreeNode(parse_verb(split[2])["root"], [a, b]).fx("question")
+    if funcs == ["actor", "aux", "not", "noun"]:
+        lst = " ".join(split[0] + split[1] + split[3])
+        return code(lst).fx("not")
     if funcs == ["actor", "verb", "to", "verb"]:
         v1 = parse_verb(split[1])["root"]
+        if v1 in WANT_VERBS:
+            return None
         v2 = parse_verb(split[3])["root"]
         a1 = actor(split[0])["tree"]
         return TreeNode(v1, [a1, a1.fx(v2)])
     if funcs == ["actor", "verb", "to", "verb", "actor"]:
         v1 = parse_verb(split[1])["root"]
+        if v1 in WANT_VERBS:
+            return None
         v2 = parse_verb(split[3])["root"]
         a1 = actor(split[0])["tree"]
         return TreeNode(v1, [a1, TreeNode(v2, [a1, last_actor["tree"]])])
@@ -792,23 +1034,70 @@ def infer_equation2(split, funcs):
     if funcs == ["actor", "verb"]:
         return actor(split[0])["tree"].fx(parse_verb(split[1])["root"])
     if funcs == ["actor", "verb", "actor"]:
-        
         return TreeNode(parse_verb(split[1])["root"], [actor(split[0])["tree"], last_actor["tree"]])
     if funcs == ["actor", "aux", "actor"]:
-        return TreeNode("equal",[actor(split[0])["tree"], last_actor["tree"]])
+        return TreeNode("equal", [actor(split[0])["tree"], last_actor["tree"]])
     return None
+
+
 def infer_equation(split, funcs):
     out = infer_equation2(split, funcs)
     return normalize_synonyms(out)
+
+
+# questions that compare what someone thinks or says with what is true
+JUDGEMENTS = {"mistaken": "mistaken", "deluded": "mistaken", "wrong": "mistaken",
+              "lying": "lying"}
+
+
+def parse_judgement(words):
+    """is john lying / did john lie / who is deluded / what is john wrong about"""
+    lower = [w.lower() for w in words]
+    if len(lower) < 3:
+        return None
+    be = ("is", "am", "are", "was", "were")
+    try:
+        if lower[0] == "what" and lower[1] in be and lower[-1] == "about" and lower[-2] in JUDGEMENTS:
+            who = actor(words[2:-2])["tree"]
+            return TreeNode("query", [TreeNode(JUDGEMENTS[lower[-2]], [who, TreeNode("what")])])
+        if lower[-1] in JUDGEMENTS and lower[0] in be:
+            return TreeNode(JUDGEMENTS[lower[-1]], [actor(words[1:-1])["tree"]]).fx("question")
+        if lower[0] == "who" and lower[1] in be and len(lower) == 3 and lower[2] in JUDGEMENTS:
+            return TreeNode("query", [TreeNode(JUDGEMENTS[lower[2]], [TreeNode("who")])])
+        if lower[0] in DO_AUX and lower[-1] == "lie":
+            return TreeNode("lying", [actor(words[1:-1])["tree"]]).fx("question")
+    except (ValueError, TypeError):
+        return None
+    return None
+
+
 def code(sentence):
-    out = split_sentence(
-        sentence.split()
-    )
-    if len(out) == 0:        
+    words = sentence.split()
+    lower = [w.lower() for w in words]
+    judgement = parse_judgement(words)
+    if judgement is not None:
+        return judgement
+    wh = parse_wh(words)
+    if wh is not None:
+        return wh
+    limit = lower.index("that") if "that" in lower else len(words)
+    if "not" in lower[:limit]:
+        neg_index = lower.index("not")
+        start = neg_index
+        # "john does not kill mary" -> "john kill mary": drop the helper verb too
+        if neg_index > 1 and lower[neg_index - 1] in DO_AUX:
+            start = neg_index - 1
+        sub_words = words[:start] + words[neg_index + 1:]
+        sub_code = code(" ".join(sub_words))
+        if sub_code is not None:
+            return TreeNode("not", [sub_code])
+
+    out = split_sentence(words)
+    if len(out) == 0:
         return None
     else:
         for out2 in out:
             out3 = infer_equation(*out2)
             if out3 is not None:
                 return out3
-    return None
+    return actor(words)["tree"]

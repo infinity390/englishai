@@ -21,7 +21,7 @@ def actor_to_phrase(node, obj_form=False):
         "i", "you", "he", "she", "we", "they"
     }
     allowed_names = {
-        "john", "lucy", "mary", "bob", "alice", "emma", "david"
+        "john", "lucy", "mary", "bob", "alice", "emma", "david", "michael", "james", "sarah"
     }
     pronoun_possessive = {
         "i": "my",

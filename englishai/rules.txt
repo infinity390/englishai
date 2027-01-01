@@ -14,6 +14,9 @@ CLOSED want
 
 ENTAILS know think
 
+# what someone says is recorded, but is neither true nor necessarily believed
+SPEECH say
+
 HIDDEN boy girl
 
 DISTINCT i you mary john alice bob
