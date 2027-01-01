@@ -15,13 +15,11 @@ def actor_to_phrase(node, obj_form=False):
         "sister",
         "brother",
         "daughter",
-        "son"
+        "son",
+        "spouse", "husband", "wife", "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin"
     }
     allowed_pronouns = {
         "i", "you", "he", "she", "we", "they"
-    }
-    allowed_names = {
-        "john", "lucy", "mary", "bob", "alice", "emma", "david", "michael", "james", "sarah"
     }
     pronoun_possessive = {
         "i": "my",
@@ -33,7 +31,7 @@ def actor_to_phrase(node, obj_form=False):
     }
     if not node.children:
         w = node.name.lower()
-        if w not in allowed_pronouns and w not in allowed_names:
+        if w not in allowed_pronouns and w not in NAMES:
             raise ValueError(f"Invalid terminal word: {w}")
         return w
     name = node.name.lower()

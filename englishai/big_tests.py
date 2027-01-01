@@ -423,6 +423,182 @@ is john not telling the truth => None
 is john incorrect => True
 did john make a mistake => True
 what did john get wrong => mary is alive
+
+
+mary is dead but john thinks she is alive
+
+is mary alive => False
+is john mistaken => True
+does john think that mary is alive => True
+
+
+lucy and emma are my sisters
+
+who are my sisters => your sisters are lucy and emma
+how many sisters do i have => i know of 2: lucy and emma
+do i have a sister => yes: lucy and emma
+are lucy and emma my sisters => True
+do i have a brother => not that i know of
+
+
+alice's parents are john and mary
+
+is john alice's father => True
+is mary alice's mother => True
+who are alice's parents => alice's parents are john and mary
+does alice have a father => yes: john
+
+
+john and bob are boys, and mary and alice are girls
+
+is john a boy => True
+is bob a boy => True
+is alice a girl => True
+are mary and alice girls => True
+
+
+neither john nor bob is dead
+
+is john dead => False
+is bob alive => True
+are john and bob alive => True
+
+
+john killed mary and bob
+
+did john kill mary => True
+did john kill bob => True
+are mary and bob dead => True
+did john kill mary and bob => True
+why is mary dead => john killed mary
+why did bob die => john killed bob
+
+
+john and bob think that mary is dead
+
+does john think that mary is dead => True
+does bob think that mary is dead => True
+
+
+john thinks that mary is dead and that bob is alive
+
+does john think that mary is dead => True
+does john think that bob is alive => True
+is mary dead => None
+
+
+john is a boy, mary is a girl and bob thinks that mary is alive
+
+is john a boy => True
+is mary a girl => True
+does bob think that mary is alive => True
+
+
+remember that mary is dead
+did you know that bob is alive?
+
+mary is dead, right? => True
+bob is dead, isn't he? => False
+is mary dead or alive => mary is dead
+is bob dead or alive => bob is alive
+is mary dead and is bob alive => True
+is john dead or alive => i do not know which
+why is john dead => i do not know why
+tell me everything about mary => mary is dead
+
+
+mary and lucy are sisters
+alice and bob are my parents
+
+is mary lucy's sister => True
+is lucy mary's sister => True
+are mary and lucy sisters => True
+is it true that alice is my mother and bob is my father => True
+who are my parents => your parents are bob and alice
+is it true that mary and lucy are alive => None
+
+
+tom is my friend
+john is mary's husband
+anna is bob's wife
+
+am i tom's friend => True
+who is my friend => has: tom
+is mary john's wife => True
+is john a boy => True
+is anna a girl => True
+is bob anna's husband => True
+is peter married to mary => None
+
+
+john is bob's father
+mary is john's mother
+peter is john's father
+
+is peter bob's grandfather => True
+is mary bob's grandmother => True
+is bob peter's grandson => True
+
+
+john is bob's father
+tom is john's brother
+lisa is john's sister
+sam is tom's son
+
+is tom bob's uncle => True
+is lisa bob's aunt => True
+is bob tom's nephew => True
+is sam bob's cousin => True
+is bob sam's cousin => True
+
+
+ravi is a boy
+meera is ravi's grandchild
+anu marries arjun
+
+is meera ravi's granddaughter => None
+is arjun anu's spouse => True
+is anu arjun's spouse => True
+
+
+john is tall
+mary is happy
+bob is dead
+priya is asleep
+
+is john short => False
+is mary sad => False
+is bob awake => False
+is priya awake => False
+is john happy => None
+
+
+john hopes that mary is alive
+bob fears that john is dead
+
+does john hope that mary is alive => True
+is mary alive => None
+does bob fear that john is dead => True
+what does john hope => john hopes that mary is alive
+
+
+john is my grandpa
+mary is my auntie
+tom is my bestie
+
+is john my grandfather => True
+is mary my aunt => True
+is tom my friend => True
+is john a boy => True
+
+
+sam and lisa are friends
+john, tom and bob are tall
+
+are sam and lisa friends => True
+is sam lisa's friend => True
+are john and tom tall => True
+is bob short => False
 """
 
 

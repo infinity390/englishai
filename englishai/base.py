@@ -1,4 +1,10 @@
 import copy
+
+# every first name the library knows; add_name() in code.py adds more
+NAMES = {"john", "mary", "lucy", "bob", "alice", "emma", "david", "michael", "james",
+         "sarah", "tom", "peter", "paul", "sam", "anna", "lisa", "kate", "susan",
+         "linda", "mark", "adam", "eve", "arjun", "anu", "meera", "ravi", "priya",
+         "ali", "fatima", "maria"}
 def streq(node):
     if not node.children:
         return node.name
@@ -41,8 +47,10 @@ class TreeNode:
     def __eq__(self, other):
         return isinstance(other, TreeNode) and str_form(self) == str_form(other)
 def gender(eq):
-    male = ["father", "son", "bob", "brother", "john", "he"]
-    female = ["mother", "daughter", "sister", "lucy", "mary", "she", "girl-friend", "sister"]
+    male = ["father", "son", "bob", "brother", "john", "he", "grandfather", "grandson",
+            "uncle", "nephew", "husband"]
+    female = ["mother", "daughter", "sister", "lucy", "mary", "she", "girl-friend",
+              "grandmother", "granddaughter", "aunt", "niece", "wife"]
     name = None
     if isinstance(eq, str):
         name = eq

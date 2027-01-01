@@ -36,7 +36,7 @@ def parse_noun_phrase(words):
         "father", "mother", "mom", "dad", "papa", "mama",
         "brother", "sister",
         "son", "daughter",
-        "friend",
+        "friend", "spouse", "husband", "wife", "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin",
         "boy",
         "girl",
         "me",
@@ -52,19 +52,7 @@ def parse_noun_phrase(words):
         "teeth",
         "feet"
     }
-    names = {
-        "john",
-        "mary",
-        "lucy",
-        "bob",
-        "alice",
-        "michael",
-        "david",
-        "james",
-        "sarah",
-        "emma",
-        "x", "y", "z", "w"
-    }
+    names = NAMES | {"x", "y", "z", "w"}
     pronoun_map = {
         "your": "you",
         "my": "i",
@@ -174,6 +162,7 @@ def parse_adjective(words):
     vocabulary = {
         "happy": "happy",
         "sad": "sad",
+        "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm",
         "alive": "live",
         "dead": "die"
     }
@@ -305,6 +294,7 @@ VERB_VOCAB = {
     "come", "do", "have",
     "walk", "study", "kill", "want",
     "love", "hate", "help",
+    "like", "marry", "meet", "hit", "hope", "fear", "met",
     "tell", "say", "know", "knew", "known", "think", "thought",
     "ate", "went", "gone", "told", "tells",
     "saw", "seen",
@@ -320,6 +310,7 @@ VERB_VOCAB = {
 
 VERB_IRREGULAR = {
     "ate": ("eat", "past"),
+    "met": ("meet", "past"),
     "went": ("go", "past"),
     "gone": ("go", "past"),
     "saw": ("see", "past"),
@@ -431,8 +422,8 @@ def parse_verb(words):
     )
 
 
-ATTITUDE_VERBS = {"know", "think", "want", "say"}
-THAT_VERBS = {"know", "think", "say"}
+ATTITUDE_VERBS = {"know", "think", "want", "say", "hope", "fear"}
+THAT_VERBS = {"know", "think", "say", "hope", "fear"}
 WANT_VERBS = {"want"}
 DO_AUX = ("do", "does", "did")
 PRONOUNS = ["she", "he", "i", "we", "they", "you"]
@@ -838,10 +829,11 @@ def parse_wh(words):
 
 POSSESSIVE = {"i": "my", "you": "your", "he": "his", "she": "her",
               "it": "its", "we": "our", "they": "their"}
-ADJECTIVE_OF = {"die": "dead", "live": "alive", "happy": "happy", "sad": "sad"}
+ADJECTIVE_OF = {"die": "dead", "live": "alive", "happy": "happy", "sad": "sad",
+                "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm"}
 VERB_PAST = {"kill": "killed", "eat": "ate", "give": "gave", "take": "took",
              "go": "went", "tell": "told", "say": "said", "come": "came",
-             "run": "ran", "walk": "walked", "see": "saw", "help": "helped"}
+             "run": "ran", "walk": "walked", "marry": "married", "meet": "met", "see": "saw", "help": "helped"}
 OBJECT_PRONOUNS = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
 
 
@@ -1131,7 +1123,17 @@ WORDS = {
     "dad": "father", "daddy": "father", "papa": "father", "pop": "father",
     "mom": "mother", "mum": "mother", "mommy": "mother", "mummy": "mother",
     "mama": "mother", "ma": "mother", "bro": "brother", "sis": "sister",
-    "kid": "child",
+    "kid": "child", "grandpa": "grandfather", "granddad": "grandfather",
+    "grandad": "grandfather", "grandma": "grandmother", "granny": "grandmother",
+    "nana": "grandmother", "auntie": "aunt", "aunty": "aunt", "hubby": "husband",
+    "pal": "friend", "buddy": "friend", "mate": "friend", "bestie": "friend",
+    # more adjectives
+    "sleeping": "asleep", "wealthy": "rich", "ill": "sick", "unwell": "sick",
+    "glad": "happy", "unhappy": "sad", "mad": "angry",
+    # more verbs
+    "adore": "love", "adores": "loves", "adored": "loved", "detest": "hate",
+    "detests": "hates", "detested": "hated", "wed": "marry", "weds": "marries",
+    "wedded": "married",
     # people
     "man": "boy", "guy": "boy", "dude": "boy", "lad": "boy",
     "woman": "girl", "lady": "girl", "gal": "girl",
@@ -1173,6 +1175,8 @@ def _aint(match):
 
 
 PHRASES = [
+    (r"^(?:is|are|am|was) (.+) married to (.+)$", r"did \1 marry \2"),
+    (r"\b(got|is|are|am) married to\b", "married"),
     (r"\b(\S+) ain'?t\b", _aint),
     (r"\b(\S+)'s (?=(dead|alive|a|an|not|lying|wrong|right|mistaken|male|female)\b)", r"\1 is "),
     (r"\b(\S+)'s (?=(not )?(killed|murdered|loved|hated|seen|helped) by\b)", r"\1 is "),
@@ -1220,8 +1224,10 @@ def normalize(sentence):
 
 # -- small helpers ----------------------------------------------------------
 BE = r"(?:is|am|are|was|were)"
-KIN = r"(?:father|mother|brother|sister|son|daughter)"
-GENDERED = {"parent": ("father", "mother"), "child": ("son", "daughter"),
+KIN = (r"(?:grandfather|grandmother|grandson|granddaughter|father|mother|brother|"
+       r"sister|son|daughter|husband|wife|spouse|uncle|aunt|nephew|niece|cousin|friend)")
+GENDERED = {"grandparent": ("grandfather", "grandmother"),
+            "grandchild": ("grandson", "granddaughter"), "parent": ("father", "mother"), "child": ("son", "daughter"),
             "sibling": ("brother", "sister")}
 OWNER = {"i": "my", "you": "your", "he": "his", "she": "her", "we": "our", "they": "their"}
 OWNED = {v: k for k, v in OWNER.items()}
@@ -1293,9 +1299,11 @@ def _split_pair(text):
 
 # -- phrase rewrites: each returns a plainer sentence, or None ---------------
 PASSIVE = {"killed": "killed", "loved": "loved", "hated": "hated",
-           "seen": "saw", "helped": "helped"}
+           "seen": "saw", "helped": "helped", "liked": "liked",
+           "met": "met", "hit": "hit"}
 BASE_FORM = {"killed": "kill", "loved": "love", "hated": "hate",
-             "seen": "see", "helped": "help"}
+             "seen": "see", "helped": "help", "liked": "like",
+             "met": "meet", "hit": "hit"}
 
 
 def _rewrite_of(text):
@@ -1305,7 +1313,7 @@ def _rewrite_of(text):
         if words[i] != "of":
             continue
         noun = words[i - 1]
-        if not re.fullmatch(rf"{KIN}|parent|child|sibling|name|killer", noun):
+        if not re.fullmatch(rf"{KIN}|grandparent|grandchild|parent|child|sibling|name|killer", noun):
             continue
         start = i - 2 if i >= 2 and words[i - 2] in ("the", "a", "an") else i - 1
         # the longest actor that follows "of"
@@ -1384,7 +1392,7 @@ def _rewrite_names(text):
 
 
 def _rewrite_family(text, ask):
-    noun = rf"({KIN}|parent|child|sibling)"
+    noun = rf"({KIN}|grandparent|grandchild|parent|child|sibling)"
     m = re.fullmatch(rf"(?:(does|do) )?(.+?) (?(1)have|(?:has|have)) (?:a|an) {noun} (?:named|called) (\S+)", text)
     if m and _np(m[2]) and _np(m[4]):
         aux, np, rel, name = m.groups()
@@ -1404,7 +1412,7 @@ def _rewrite_family(text, ask):
             return _ask_is(a, f"{'not ' if m[4] else ''}{_owner(b)} {word}")
         return f"{_is(a)} {'not ' if m[4] else ''}{_owner(b)} {word}"
     # "a is b's parent / child / sibling", as a statement or a question
-    m = re.fullmatch(r"(.+) (parent|child|sibling)", text)
+    m = re.fullmatch(r"(.+) (grandparent|grandchild|parent|child|sibling)", text)
     if m:
         body, kind = m[1].split(), m[2]
         question = body[0] in ("is", "am", "are")
@@ -1546,7 +1554,8 @@ def _about(holder, root, topic):
 def _attitude_query(text):
     roots = {"think": "think", "thinks": "think", "thought": "think",
              "know": "know", "knows": "know", "knew": "know",
-             "say": "say", "says": "say", "said": "say"}
+             "say": "say", "says": "say", "said": "say", "hope": "hope", "hopes": "hope",
+             "hoped": "hope", "fear": "fear", "fears": "fear", "feared": "fear"}
     forms = "|".join(roots)
     m = re.fullmatch(rf"what (?:do|does|did) (.+?) ({forms})(?: (?:about|of|on) (.+))?", text)
     if m:
@@ -1568,7 +1577,8 @@ def _attitude(words):
     """"john thinks [that] ...", "does john believe ...", "john never said ..."."""
     roots = {"think": "think", "thinks": "think", "thought": "think",
              "know": "know", "knows": "know", "knew": "know",
-             "say": "say", "says": "say", "said": "say"}
+             "say": "say", "says": "say", "said": "say", "hope": "hope", "hopes": "hope",
+             "hoped": "hope", "fear": "fear", "fears": "fear", "feared": "fear"}
     i = next((k for k, w in enumerate(words) if w in roots), 0)
     if i == 0:
         return None
@@ -1696,3 +1706,23 @@ def keep_topic(eq, found):
     if " " in topic:
         return [s for s in found if topic in s.split(" that ", 1)[-1]]
     return [s for s in found if wanted & set(s.split(" that ", 1)[-1].split())]
+
+
+RESERVED = set(WORDS) | set(CONTRACTIONS) | {"a", "an", "the", "and", "or", "not", "is", "are",
+                                             "am", "was", "who", "what", "why", "dead", "alive"}
+
+
+def add_name(name):
+    """Teach the library a new first name.  False if the word means something else."""
+    name = name.strip().lower()
+    if name in NAMES:
+        return True
+    if not name.isalpha() or len(name) < 2 or name in RESERVED or name in VERB_VOCAB:
+        return False
+    try:
+        code(f"{name} is dead")
+        return False                      # already a word the grammar reads
+    except (ValueError, TypeError):
+        pass
+    NAMES.add(name)
+    return True

@@ -5,8 +5,8 @@ import traceback
 
 from .ai import describe_who
 from .base import TreeNode
-from .code import (NeedGender, code, is_question, keep_topic, say_fact,
-                   yes_no)
+from .sentences import ask, split_message, tell
+from .code import add_name, code, is_question, keep_topic, normalize, say_fact, yes_no
 from .infer import Table, swap_pronouns
 
 HELP = """Tell me things, or ask me things.
@@ -18,7 +18,15 @@ HELP = """Tell me things, or ask me things.
                alice has a sister named lucy / john and alice are siblings
                is it true that mary is alive / tell me who killed john
                is john telling the truth / what did bob claim
-  commands:    help, memory, undo, reset, bye
+  compound:    mary is dead but john thinks she is alive
+               lucy and emma are my sisters / alice's parents are john and mary
+  more asking: mary is dead, right? / is mary dead or alive
+               who are my sisters / how many sisters do i have
+               does alice have a brother / why is mary dead
+  family:      bob is my uncle / mary is john's wife / tom is my best friend
+  describing:  john is tall / mary is asleep / bob is rich
+  names:       add name zara
+  commands:    help, memory, undo, forget that ..., reset, bye
 In what you type, "i" means you and "you" means me."""
 
 def tidy(text):
@@ -42,6 +50,8 @@ class ChatBot:
             return "say something, or type help."
         if line in ("hi", "hello", "hey"):
             return "hello. tell me something, or type help."
+        if line in ("thanks", "thank you"):
+            return "you are welcome."
         if line == "help":
             return HELP
         if line == "reset":
@@ -54,27 +64,57 @@ class ChatBot:
             return "forgotten: " + self.told.pop()
         if line == "memory":
             return self.memory()
+        m = re.fullmatch(r"(?:add name|learn name) (\S+)", line)
+        if m:
+            if add_name(m[1]):
+                return f"okay, {m[1]} is a name."
+            return f"i cannot use {m[1]} as a name."
+        if line.startswith("forget "):
+            return self.forget(re.sub(r"^forget (that )?", "", line))
+        # one message may hold several sentences
+        return "\n".join(self.sentence(s) for s in split_message(text))
+
+    def sentence(self, text):
+        line = tidy(text)
+        special = ask(self.table, text)
+        if special:
+            kind, value = special
+            if kind == "value":
+                return {True: "yes.", False: "no."}.get(value, "i do not know.")
+            return value if value.endswith(".") else value + "."
         try:
             eq = code(line, ask=self.table.question)
-        except NeedGender as e:
-            whom = str(e).split(" if ")[1].split(" is a boy")[0]
-            whom = {"i": "you are", "you": "i am"}.get(whom, whom + " is")
-            return f"first tell me whether {whom} a boy or a girl."
         except Exception:
-            return "i do not understand that. i may not know one of those words."
-        if eq is None:
-            return "i do not understand that."
-        if is_question(eq):
+            eq = None          # may still be a compound statement
+        if eq is not None and is_question(eq):
             return self.answer_question(eq)
-        return self.learn(line, eq)
+        return self.learn(text)
 
-    def learn(self, line, eq):
+    def learn(self, text):
         before = copy.deepcopy(self.table)
-        if not self.table.context(eq):
-            return f"i cannot accept that: {self.table.last_error}."
+        reason = tell(self.table, text)
+        if reason:
+            if reason.startswith("not understood"):
+                return "i do not understand that. i may not know one of those words."
+            return f"i cannot accept that: {reason}."
         self.history.append(before)
-        self.told.append(line)
+        self.told.append(tidy(text))
         return "okay."
+
+    def forget(self, what):
+        """Drop one thing you told me, then rebuild from the rest."""
+        wanted = normalize(what)
+        index = next((i for i, s in enumerate(self.told) if normalize(s) == wanted), None)
+        if index is None:
+            return "you did not tell me that in those words. type memory to see what you told me."
+        rest = self.told[:index] + self.told[index + 1:]
+        saved = (self.table, self.told, self.history)
+        self.reset()
+        for s in rest:
+            if self.learn(s) != "okay.":
+                self.table, self.told, self.history = saved
+                return f"i cannot forget that, because \"{s}\" depends on it."
+        return "forgotten: " + saved[1][index]
 
     def answer_question(self, eq):
         if eq.name == "who":
@@ -103,7 +143,7 @@ class ChatBot:
 def chatbot():
     """Start chatting in the terminal.  Type bye to leave."""
     bot = ChatBot()
-    print("englishai 5. type help for examples, bye to leave.")
+    print("englishai 7. type help for examples, bye to leave.")
     while True:
         try:
             text = input("you> ")

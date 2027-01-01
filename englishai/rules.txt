@@ -4,6 +4,19 @@ RELATION son
 RELATION daughter
 RELATION brother
 RELATION sister
+RELATION friend
+RELATION spouse
+RELATION husband
+RELATION wife
+RELATION grandfather
+RELATION grandmother
+RELATION grandson
+RELATION granddaughter
+RELATION uncle
+RELATION aunt
+RELATION nephew
+RELATION niece
+RELATION cousin
 
 FACTIVE know
 CLOSED know
@@ -11,6 +24,11 @@ ATTITUDE think
 CLOSED think
 ATTITUDE want
 CLOSED want
+
+ATTITUDE hope
+CLOSED hope
+ATTITUDE fear
+CLOSED fear
 
 ENTAILS know think
 
@@ -41,6 +59,42 @@ ASK who is x
  IF y's sister is x
   TRUE
    ANSWER y's sister
+ IF y's friend is x
+  TRUE
+   ANSWER y's friend
+ IF y's husband is x
+  TRUE
+   ANSWER y's husband
+ IF y's wife is x
+  TRUE
+   ANSWER y's wife
+ IF y's grandfather is x
+  TRUE
+   ANSWER y's grandfather
+ IF y's grandmother is x
+  TRUE
+   ANSWER y's grandmother
+ IF y's grandson is x
+  TRUE
+   ANSWER y's grandson
+ IF y's granddaughter is x
+  TRUE
+   ANSWER y's granddaughter
+ IF y's uncle is x
+  TRUE
+   ANSWER y's uncle
+ IF y's aunt is x
+  TRUE
+   ANSWER y's aunt
+ IF y's nephew is x
+  TRUE
+   ANSWER y's nephew
+ IF y's niece is x
+  TRUE
+   ANSWER y's niece
+ IF y's cousin is x
+  TRUE
+   ANSWER y's cousin
 
 ASSERT i am not you
 
@@ -87,6 +141,12 @@ IF x is a boy
 
 IF x is y's mother
  TRUE
+  IF y is x's mother
+   TRUE
+    THROW
+  IF y is x's father
+   TRUE
+    THROW
   ASSERT x is a girl
   ASSERT x is not a boy
   ASSERT x is not y
@@ -98,6 +158,12 @@ IF x is y's mother
 
 IF x is y's father
  TRUE
+  IF y is x's mother
+   TRUE
+    THROW
+  IF y is x's father
+   TRUE
+    THROW
   ASSERT x is a boy
   ASSERT x is not a girl
   ASSERT x is not y
@@ -172,3 +238,228 @@ IF x kills y
   ASSERT y is dead
   ASSERT x knows that x kills y
   ASSERT x knows that y is dead
+
+# ---- friends ----
+
+IF x is y's friend
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's friend
+
+# ---- marriage (no rule says there is only one spouse) ----
+
+IF x is y's husband
+ TRUE
+  ASSERT x is a boy
+  ASSERT x is y's spouse
+
+IF x is y's wife
+ TRUE
+  ASSERT x is a girl
+  ASSERT x is y's spouse
+
+IF x is y's spouse
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's spouse
+  IF x is a boy
+   TRUE
+    ASSERT x is y's husband
+  IF x is a girl
+   TRUE
+    ASSERT x is y's wife
+
+IF x marries y
+ TRUE
+  ASSERT x is y's spouse
+
+IF x meets y
+ TRUE
+  ASSERT y meets x
+
+# ---- grandparents ----
+
+IF x is y's father's father
+ TRUE
+  ASSERT x is y's grandfather
+
+IF x is y's father's mother
+ TRUE
+  ASSERT x is y's grandmother
+
+IF x is y's mother's father
+ TRUE
+  ASSERT x is y's grandfather
+
+IF x is y's mother's mother
+ TRUE
+  ASSERT x is y's grandmother
+
+IF x is y's grandfather
+ TRUE
+  ASSERT x is a boy
+  ASSERT x is not y
+  IF y is a boy
+   TRUE
+    ASSERT y is x's grandson
+   FALSE
+    ASSERT y is x's granddaughter
+
+IF x is y's grandmother
+ TRUE
+  ASSERT x is a girl
+  ASSERT x is not y
+  IF y is a boy
+   TRUE
+    ASSERT y is x's grandson
+   FALSE
+    ASSERT y is x's granddaughter
+
+# ---- uncles, aunts, cousins ----
+
+IF x is y's father's brother
+ TRUE
+  ASSERT x is y's uncle
+
+IF x is y's father's sister
+ TRUE
+  ASSERT x is y's aunt
+
+IF x is y's mother's brother
+ TRUE
+  ASSERT x is y's uncle
+
+IF x is y's mother's sister
+ TRUE
+  ASSERT x is y's aunt
+
+IF x is y's uncle
+ TRUE
+  ASSERT x is a boy
+  ASSERT x is not y
+  IF y is a boy
+   TRUE
+    ASSERT y is x's nephew
+   FALSE
+    ASSERT y is x's niece
+
+IF x is y's uncle's son
+ TRUE
+  ASSERT x is y's cousin
+
+IF x is y's uncle's daughter
+ TRUE
+  ASSERT x is y's cousin
+
+IF x is y's aunt
+ TRUE
+  ASSERT x is a girl
+  ASSERT x is not y
+  IF y is a boy
+   TRUE
+    ASSERT y is x's nephew
+   FALSE
+    ASSERT y is x's niece
+
+IF x is y's aunt's son
+ TRUE
+  ASSERT x is y's cousin
+
+IF x is y's aunt's daughter
+ TRUE
+  ASSERT x is y's cousin
+
+IF x is y's cousin
+ TRUE
+  ASSERT y is x's cousin
+
+IF x is y's grandson
+ TRUE
+  ASSERT x is a boy
+  ASSERT x is not y
+
+IF x is y's granddaughter
+ TRUE
+  ASSERT x is a girl
+  ASSERT x is not y
+
+IF x is y's nephew
+ TRUE
+  ASSERT x is a boy
+  ASSERT x is not y
+
+IF x is y's niece
+ TRUE
+  ASSERT x is a girl
+  ASSERT x is not y
+
+# ---- opposites: one rules the other out, but "not happy" does not mean sad ----
+
+IF x is happy
+ TRUE
+  ASSERT x is not sad
+
+IF x is sad
+ TRUE
+  ASSERT x is not happy
+
+IF x is awake
+ TRUE
+  ASSERT x is not asleep
+
+IF x is asleep
+ TRUE
+  ASSERT x is not awake
+
+IF x is rich
+ TRUE
+  ASSERT x is not poor
+
+IF x is poor
+ TRUE
+  ASSERT x is not rich
+
+IF x is tall
+ TRUE
+  ASSERT x is not short
+
+IF x is short
+ TRUE
+  ASSERT x is not tall
+
+IF x is young
+ TRUE
+  ASSERT x is not old
+
+IF x is old
+ TRUE
+  ASSERT x is not young
+
+IF x is sick
+ TRUE
+  ASSERT x is not healthy
+
+IF x is healthy
+ TRUE
+  ASSERT x is not sick
+
+IF x is strong
+ TRUE
+  ASSERT x is not weak
+
+IF x is weak
+ TRUE
+  ASSERT x is not strong
+
+IF x is angry
+ TRUE
+  ASSERT x is not calm
+
+IF x is calm
+ TRUE
+  ASSERT x is not angry
+
+IF x is dead
+ TRUE
+  ASSERT x is not awake
+

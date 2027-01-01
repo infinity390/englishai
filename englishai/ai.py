@@ -1,6 +1,7 @@
 from .code import *
 from .infer import *
 from .code import _be
+from . import sentences
 
 
 def _join(items):
@@ -44,12 +45,14 @@ def answer(text, return_table=False):
         t = Table()
         lines = []
         for item in context:
-            eq = _parse(item, t)
-            if not isinstance(eq, TreeNode):
-                lines.append(f"rejected: {item} (not understood: {eq or 'no meaning found'})")
-            elif not t.context(eq):
-                lines.append(f"rejected: {item} ({t.last_error})")
+            reason = sentences.tell(t, item)
+            if reason:
+                lines.append(f"rejected: {item} ({reason})")
         for item in question:
+            special = sentences.ask(t, item)
+            if special:
+                lines.append(str(special[1]))
+                continue
             eq = _parse(item, t)
             if not isinstance(eq, TreeNode):
                 lines.append(f"not understood: {item} ({eq or 'no meaning found'})")

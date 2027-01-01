@@ -1149,6 +1149,29 @@ class Table:
                     self._bind(rule[1], env), True, CREATE_LINK
                 )
 
+    def _needed(self, rule):
+        """The facts a TRUE-only rule tests for, e.g. {"uncle", "son"}.
+        Empty means: always run it."""
+        if not (isinstance(rule, Condition) and not rule.false and not rule.unknown):
+            return frozenset()
+        names = set()
+
+        def walk(node):
+            if node.name == "not":
+                return False
+            if node.children and node.name != "equal":
+                names.add(node.name)
+            return all(walk(c) for c in node.children)
+
+        return frozenset(names) if walk(rule.expr) else frozenset()
+
+    def _present_keys(self):
+        keys = set()
+        for ent in self.table_entry_list.values():
+            keys.update(ent.attr)
+            keys.update(ent.rel)
+        return keys
+
     def _signature(self):
         return str(self)
 
@@ -1160,6 +1183,8 @@ class Table:
             before = self._signature()
             ids = list(self.table_entry_list.keys())
             for rule, variables in self.inference_rules:
+                if not self._needed(rule) <= self._present_keys():
+                    continue
                 for combo in itertools.product(ids, repeat=len(variables)):
                     if any(i not in self.table_entry_list for i in combo):
                         continue

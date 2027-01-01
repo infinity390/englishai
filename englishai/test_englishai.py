@@ -157,6 +157,47 @@ class EnglishAITest(unittest.TestCase):
         self.assertEqual(out, "True")
         self.assertIsInstance(table, ai.Table)
 
+    def test_compound_is_all_or_nothing(self):
+        bot = ai.chat.ChatBot()
+        bot.reply("john is dead")
+        self.assertTrue(bot.reply("mary is dead and john is alive").startswith("i cannot accept"))
+        self.assertEqual(bot.reply("is mary dead"), "i do not know.")
+
+    def test_unclear_scope_is_refused(self):
+        bot = ai.chat.ChatBot()
+        self.assertIn("cannot tell whether", bot.reply("john thinks that mary is dead and bob is alive"))
+        self.assertIn("who \"he\" is", bot.reply("john is a boy and bob thinks he is dead"))
+        self.assertEqual(bot.told, [])
+
+    def test_several_sentences_in_one_message(self):
+        bot = ai.chat.ChatBot()
+        self.assertEqual(bot.reply("Mary is dead. Is she alive? Is mary alive?").split("\n")[-1], "no.")
+
+    def test_fragment_is_not_a_fact(self):
+        bot = ai.chat.ChatBot()
+        self.assertIn("do not understand", bot.reply("john, mary"))
+        self.assertEqual(bot.told, [])
+
+    def test_new_names(self):
+        bot = ai.chat.ChatBot()
+        self.assertEqual(bot.reply("add name zara"), "okay, zara is a name.")
+        self.assertEqual(bot.reply("zara is my friend"), "okay.")
+        self.assertEqual(bot.reply("who is my friend"), "your friend is zara")
+        self.assertTrue(bot.reply("add name dead").startswith("i cannot use"))
+
+    def test_parents_cannot_be_circular(self):
+        self.rejected(["john is bob's father"], "bob is john's father")
+
+    def test_forget(self):
+        bot = ai.chat.ChatBot()
+        bot.reply("mary is dead")
+        bot.reply("bob is alive")
+        self.assertEqual(bot.reply("forget that mary is dead"), "forgotten: mary is dead")
+        self.assertEqual(bot.reply("is mary dead"), "i do not know.")
+        self.assertEqual(bot.reply("is bob alive"), "yes.")
+        bot.reply("undo")
+        self.assertEqual(bot.reply("is bob alive"), "i do not know.")
+
 
 if __name__ == "__main__":
     unittest.main()
