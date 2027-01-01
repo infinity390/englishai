@@ -7,4 +7,4 @@ from .base import *
 from .chat import chatbot
 from .testing import test
 
-__version__ = "7.0"
+__version__ = "10.0"

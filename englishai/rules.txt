@@ -17,6 +17,16 @@ RELATION aunt
 RELATION nephew
 RELATION niece
 RELATION cousin
+RELATION teacher
+RELATION student
+RELATION boss
+RELATION employee
+RELATION doctor
+RELATION patient
+RELATION neighbor
+RELATION classmate
+RELATION colleague
+RELATION enemy
 
 FACTIVE know
 CLOSED know
@@ -463,3 +473,1564 @@ IF x is dead
  TRUE
   ASSERT x is not awake
 
+
+# ======================================================================
+# BEYOND THE FAMILY
+# ======================================================================
+
+# ---- school, work and medicine: each role implies its reverse ----
+
+IF x is y's teacher
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's student
+
+IF x is y's student
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's teacher
+
+IF x is y's boss
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's employee
+
+IF x is y's employee
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's boss
+
+IF x is y's doctor
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's patient
+
+IF x is y's patient
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's doctor
+
+# ---- what someone does tells us their role ----
+
+IF x teaches y
+ TRUE
+  ASSERT x is y's teacher
+
+IF x employs y
+ TRUE
+  ASSERT x is y's boss
+
+IF x treats y
+ TRUE
+  ASSERT x is y's doctor
+
+# ---- shared teacher or boss ----
+# only fires when the two are known to be different people (see DISTINCT)
+
+IF z is x's teacher
+ TRUE
+  IF z is y's teacher
+   TRUE
+    IF x is y
+     FALSE
+      ASSERT x is y's classmate
+
+IF z is x's boss
+ TRUE
+  IF z is y's boss
+   TRUE
+    IF x is y
+     FALSE
+      ASSERT x is y's colleague
+
+# ---- two-way relationships ----
+
+IF x is y's neighbor
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's neighbor
+
+IF x is y's classmate
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's classmate
+
+IF x is y's colleague
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's colleague
+
+# ---- friends, enemies and trust ----
+
+IF x is y's enemy
+ TRUE
+  ASSERT x is not y
+  ASSERT y is x's enemy
+  ASSERT x is not y's friend
+  ASSERT x does not trust y
+
+IF x is y's friend
+ TRUE
+  ASSERT x trusts y
+
+# ---- states that cannot hold together ----
+
+IF x is hungry
+ TRUE
+  ASSERT x is not full
+
+IF x is full
+ TRUE
+  ASSERT x is not hungry
+
+IF x is busy
+ TRUE
+  ASSERT x is not free
+
+IF x is free
+ TRUE
+  ASSERT x is not busy
+
+IF x is tired
+ TRUE
+  ASSERT x is not rested
+
+IF x is rested
+ TRUE
+  ASSERT x is not tired
+
+IF x is guilty
+ TRUE
+  ASSERT x is not innocent
+
+IF x is innocent
+ TRUE
+  ASSERT x is not guilty
+
+IF x is clean
+ TRUE
+  ASSERT x is not dirty
+
+IF x is dirty
+ TRUE
+  ASSERT x is not clean
+
+IF x is asleep
+ TRUE
+  ASSERT x is not busy
+
+# ---- comparisons: reversible, one-way, and they chain ----
+
+IF x is taller than y
+ TRUE
+  IF y is taller than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is shorter than x
+
+IF x is shorter than y
+ TRUE
+  IF y is shorter than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is taller than x
+
+IF x is taller than y
+ TRUE
+  IF y is taller than z
+   TRUE
+    ASSERT x is taller than z
+
+IF x is older than y
+ TRUE
+  IF y is older than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is younger than x
+
+IF x is younger than y
+ TRUE
+  IF y is younger than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is older than x
+
+IF x is older than y
+ TRUE
+  IF y is older than z
+   TRUE
+    ASSERT x is older than z
+
+IF x is richer than y
+ TRUE
+  IF y is richer than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is poorer than x
+
+IF x is poorer than y
+ TRUE
+  IF y is poorer than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is richer than x
+
+IF x is richer than y
+ TRUE
+  IF y is richer than z
+   TRUE
+    ASSERT x is richer than z
+
+IF x is stronger than y
+ TRUE
+  IF y is stronger than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is weaker than x
+
+IF x is weaker than y
+ TRUE
+  IF y is weaker than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is stronger than x
+
+IF x is stronger than y
+ TRUE
+  IF y is stronger than z
+   TRUE
+    ASSERT x is stronger than z
+
+# ---- living things ----
+
+IF x is an animal
+ TRUE
+  ASSERT x is an organism
+
+IF x is a plant
+ TRUE
+  ASSERT x is an organism
+
+IF x is an animal
+ TRUE
+  ASSERT x is not a plant
+
+IF x is a plant
+ TRUE
+  ASSERT x is not an animal
+
+IF x is a mammal
+ TRUE
+  ASSERT x is an animal
+
+IF x is a dog
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a cat
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a cow
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a horse
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a lion
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a tiger
+ TRUE
+  ASSERT x is a mammal
+
+IF x is an elephant
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a monkey
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a whale
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a rabbit
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a goat
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a sheep
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a deer
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a wolf
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a person
+ TRUE
+  ASSERT x is a mammal
+
+IF x is a dog
+ TRUE
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a cat
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a cow
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a horse
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a lion
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a tiger
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is an elephant
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a monkey
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a whale
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a rabbit
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a goat
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a sheep
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a deer
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a wolf
+  ASSERT x is not a person
+
+IF x is a wolf
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a person
+
+IF x is a person
+ TRUE
+  ASSERT x is not a dog
+  ASSERT x is not a cat
+  ASSERT x is not a cow
+  ASSERT x is not a horse
+  ASSERT x is not a lion
+  ASSERT x is not a tiger
+  ASSERT x is not an elephant
+  ASSERT x is not a monkey
+  ASSERT x is not a whale
+  ASSERT x is not a rabbit
+  ASSERT x is not a goat
+  ASSERT x is not a sheep
+  ASSERT x is not a deer
+  ASSERT x is not a wolf
+
+IF x is a bird
+ TRUE
+  ASSERT x is an animal
+
+IF x is a parrot
+ TRUE
+  ASSERT x is a bird
+
+IF x is an eagle
+ TRUE
+  ASSERT x is a bird
+
+IF x is a crow
+ TRUE
+  ASSERT x is a bird
+
+IF x is a peacock
+ TRUE
+  ASSERT x is a bird
+
+IF x is a penguin
+ TRUE
+  ASSERT x is a bird
+
+IF x is an owl
+ TRUE
+  ASSERT x is a bird
+
+IF x is a sparrow
+ TRUE
+  ASSERT x is a bird
+
+IF x is a duck
+ TRUE
+  ASSERT x is a bird
+
+IF x is a parrot
+ TRUE
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is an eagle
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is a crow
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is a peacock
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is a penguin
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is an owl
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not a sparrow
+  ASSERT x is not a duck
+
+IF x is a sparrow
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a duck
+
+IF x is a duck
+ TRUE
+  ASSERT x is not a parrot
+  ASSERT x is not an eagle
+  ASSERT x is not a crow
+  ASSERT x is not a peacock
+  ASSERT x is not a penguin
+  ASSERT x is not an owl
+  ASSERT x is not a sparrow
+
+IF x is a fish
+ TRUE
+  ASSERT x is an animal
+
+IF x is a shark
+ TRUE
+  ASSERT x is a fish
+
+IF x is a salmon
+ TRUE
+  ASSERT x is a fish
+
+IF x is a tuna
+ TRUE
+  ASSERT x is a fish
+
+IF x is a sardine
+ TRUE
+  ASSERT x is a fish
+
+IF x is a shark
+ TRUE
+  ASSERT x is not a salmon
+  ASSERT x is not a tuna
+  ASSERT x is not a sardine
+
+IF x is a salmon
+ TRUE
+  ASSERT x is not a shark
+  ASSERT x is not a tuna
+  ASSERT x is not a sardine
+
+IF x is a tuna
+ TRUE
+  ASSERT x is not a shark
+  ASSERT x is not a salmon
+  ASSERT x is not a sardine
+
+IF x is a sardine
+ TRUE
+  ASSERT x is not a shark
+  ASSERT x is not a salmon
+  ASSERT x is not a tuna
+
+IF x is a reptile
+ TRUE
+  ASSERT x is an animal
+
+IF x is a snake
+ TRUE
+  ASSERT x is a reptile
+
+IF x is a lizard
+ TRUE
+  ASSERT x is a reptile
+
+IF x is a turtle
+ TRUE
+  ASSERT x is a reptile
+
+IF x is a crocodile
+ TRUE
+  ASSERT x is a reptile
+
+IF x is a snake
+ TRUE
+  ASSERT x is not a lizard
+  ASSERT x is not a turtle
+  ASSERT x is not a crocodile
+
+IF x is a lizard
+ TRUE
+  ASSERT x is not a snake
+  ASSERT x is not a turtle
+  ASSERT x is not a crocodile
+
+IF x is a turtle
+ TRUE
+  ASSERT x is not a snake
+  ASSERT x is not a lizard
+  ASSERT x is not a crocodile
+
+IF x is a crocodile
+ TRUE
+  ASSERT x is not a snake
+  ASSERT x is not a lizard
+  ASSERT x is not a turtle
+
+IF x is an amphibian
+ TRUE
+  ASSERT x is an animal
+
+IF x is a frog
+ TRUE
+  ASSERT x is an amphibian
+
+IF x is a toad
+ TRUE
+  ASSERT x is an amphibian
+
+IF x is a salamander
+ TRUE
+  ASSERT x is an amphibian
+
+IF x is a frog
+ TRUE
+  ASSERT x is not a toad
+  ASSERT x is not a salamander
+
+IF x is a toad
+ TRUE
+  ASSERT x is not a frog
+  ASSERT x is not a salamander
+
+IF x is a salamander
+ TRUE
+  ASSERT x is not a frog
+  ASSERT x is not a toad
+
+IF x is an insect
+ TRUE
+  ASSERT x is an animal
+
+IF x is an ant
+ TRUE
+  ASSERT x is an insect
+
+IF x is a bee
+ TRUE
+  ASSERT x is an insect
+
+IF x is a butterfly
+ TRUE
+  ASSERT x is an insect
+
+IF x is a mosquito
+ TRUE
+  ASSERT x is an insect
+
+IF x is a beetle
+ TRUE
+  ASSERT x is an insect
+
+IF x is an ant
+ TRUE
+  ASSERT x is not a bee
+  ASSERT x is not a butterfly
+  ASSERT x is not a mosquito
+  ASSERT x is not a beetle
+
+IF x is a bee
+ TRUE
+  ASSERT x is not an ant
+  ASSERT x is not a butterfly
+  ASSERT x is not a mosquito
+  ASSERT x is not a beetle
+
+IF x is a butterfly
+ TRUE
+  ASSERT x is not an ant
+  ASSERT x is not a bee
+  ASSERT x is not a mosquito
+  ASSERT x is not a beetle
+
+IF x is a mosquito
+ TRUE
+  ASSERT x is not an ant
+  ASSERT x is not a bee
+  ASSERT x is not a butterfly
+  ASSERT x is not a beetle
+
+IF x is a beetle
+ TRUE
+  ASSERT x is not an ant
+  ASSERT x is not a bee
+  ASSERT x is not a butterfly
+  ASSERT x is not a mosquito
+
+IF x is a mammal
+ TRUE
+  ASSERT x is not a bird
+  ASSERT x is not a fish
+  ASSERT x is not a reptile
+  ASSERT x is not an amphibian
+  ASSERT x is not an insect
+
+IF x is a bird
+ TRUE
+  ASSERT x is not a mammal
+  ASSERT x is not a fish
+  ASSERT x is not a reptile
+  ASSERT x is not an amphibian
+  ASSERT x is not an insect
+
+IF x is a fish
+ TRUE
+  ASSERT x is not a mammal
+  ASSERT x is not a bird
+  ASSERT x is not a reptile
+  ASSERT x is not an amphibian
+  ASSERT x is not an insect
+
+IF x is a reptile
+ TRUE
+  ASSERT x is not a mammal
+  ASSERT x is not a bird
+  ASSERT x is not a fish
+  ASSERT x is not an amphibian
+  ASSERT x is not an insect
+
+IF x is an amphibian
+ TRUE
+  ASSERT x is not a mammal
+  ASSERT x is not a bird
+  ASSERT x is not a fish
+  ASSERT x is not a reptile
+  ASSERT x is not an insect
+
+IF x is an insect
+ TRUE
+  ASSERT x is not a mammal
+  ASSERT x is not a bird
+  ASSERT x is not a fish
+  ASSERT x is not a reptile
+  ASSERT x is not an amphibian
+
+IF x is a tree
+ TRUE
+  ASSERT x is a plant
+
+IF x is a mango
+ TRUE
+  ASSERT x is a tree
+
+IF x is a banyan
+ TRUE
+  ASSERT x is a tree
+
+IF x is a coconut
+ TRUE
+  ASSERT x is a tree
+
+IF x is a neem
+ TRUE
+  ASSERT x is a tree
+
+IF x is a mango
+ TRUE
+  ASSERT x is not a banyan
+  ASSERT x is not a coconut
+  ASSERT x is not a neem
+
+IF x is a banyan
+ TRUE
+  ASSERT x is not a mango
+  ASSERT x is not a coconut
+  ASSERT x is not a neem
+
+IF x is a coconut
+ TRUE
+  ASSERT x is not a mango
+  ASSERT x is not a banyan
+  ASSERT x is not a neem
+
+IF x is a neem
+ TRUE
+  ASSERT x is not a mango
+  ASSERT x is not a banyan
+  ASSERT x is not a coconut
+
+IF x is a flower
+ TRUE
+  ASSERT x is a plant
+
+IF x is a rose
+ TRUE
+  ASSERT x is a flower
+
+IF x is a lotus
+ TRUE
+  ASSERT x is a flower
+
+IF x is a jasmine
+ TRUE
+  ASSERT x is a flower
+
+IF x is a lily
+ TRUE
+  ASSERT x is a flower
+
+IF x is a rose
+ TRUE
+  ASSERT x is not a lotus
+  ASSERT x is not a jasmine
+  ASSERT x is not a lily
+
+IF x is a lotus
+ TRUE
+  ASSERT x is not a rose
+  ASSERT x is not a jasmine
+  ASSERT x is not a lily
+
+IF x is a jasmine
+ TRUE
+  ASSERT x is not a rose
+  ASSERT x is not a lotus
+  ASSERT x is not a lily
+
+IF x is a lily
+ TRUE
+  ASSERT x is not a rose
+  ASSERT x is not a lotus
+  ASSERT x is not a jasmine
+
+IF x is a tree
+ TRUE
+  ASSERT x is not a flower
+
+IF x is a flower
+ TRUE
+  ASSERT x is not a tree
+
+IF x is dead
+ TRUE
+  ASSERT x is not hopeful
+
+# ---- jobs: a worker is an adult person ----
+
+IF x is a farmer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a pilot
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a chef
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is an engineer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is an artist
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a lawyer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a singer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a writer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a nurse
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a driver
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a painter
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a dancer
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a carpenter
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a tailor
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a scientist
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a soldier
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+# ---- life stages ----
+
+IF x is a baby
+ TRUE
+  ASSERT x is not a teenager
+  ASSERT x is not an adult
+  ASSERT x is not a senior
+
+IF x is a teenager
+ TRUE
+  ASSERT x is not a baby
+  ASSERT x is not an adult
+  ASSERT x is not a senior
+
+IF x is an adult
+ TRUE
+  ASSERT x is not a baby
+  ASSERT x is not a teenager
+  ASSERT x is not a senior
+
+IF x is a senior
+ TRUE
+  ASSERT x is not a baby
+  ASSERT x is not a teenager
+  ASSERT x is not an adult
+
+IF x is a baby
+ TRUE
+  ASSERT x is young
+  ASSERT x is not busy
+
+IF x is a teenager
+ TRUE
+  ASSERT x is young
+
+IF x is a senior
+ TRUE
+  ASSERT x is old
+
+IF x is a teenager
+ TRUE
+  IF y is a baby
+   TRUE
+    ASSERT x is older than y
+
+IF x is an adult
+ TRUE
+  IF y is a baby
+   TRUE
+    ASSERT x is older than y
+
+IF x is a senior
+ TRUE
+  IF y is a baby
+   TRUE
+    ASSERT x is older than y
+
+IF x is an adult
+ TRUE
+  IF y is a teenager
+   TRUE
+    ASSERT x is older than y
+
+IF x is a senior
+ TRUE
+  IF y is a teenager
+   TRUE
+    ASSERT x is older than y
+
+IF x is a senior
+ TRUE
+  IF y is an adult
+   TRUE
+    ASSERT x is older than y
+
+# ---- health ----
+
+IF x is injured
+ TRUE
+  ASSERT x is not healthy
+
+IF x is infected
+ TRUE
+  ASSERT x is not healthy
+
+IF x is feverish
+ TRUE
+  ASSERT x is not healthy
+
+IF x is feverish
+ TRUE
+  ASSERT x is sick
+
+# ---- feelings and character ----
+
+IF x is excited
+ TRUE
+  ASSERT x is not bored
+
+IF x is bored
+ TRUE
+  ASSERT x is not excited
+
+IF x is proud
+ TRUE
+  ASSERT x is not ashamed
+
+IF x is ashamed
+ TRUE
+  ASSERT x is not proud
+
+IF x is hopeful
+ TRUE
+  ASSERT x is not hopeless
+
+IF x is hopeless
+ TRUE
+  ASSERT x is not hopeful
+
+IF x is relaxed
+ TRUE
+  ASSERT x is not nervous
+
+IF x is nervous
+ TRUE
+  ASSERT x is not relaxed
+
+IF x is confident
+ TRUE
+  ASSERT x is not shy
+
+IF x is shy
+ TRUE
+  ASSERT x is not confident
+
+IF x is kind
+ TRUE
+  ASSERT x is not cruel
+
+IF x is cruel
+ TRUE
+  ASSERT x is not kind
+
+IF x is brave
+ TRUE
+  ASSERT x is not cowardly
+
+IF x is cowardly
+ TRUE
+  ASSERT x is not brave
+
+IF x is smart
+ TRUE
+  ASSERT x is not foolish
+
+IF x is foolish
+ TRUE
+  ASSERT x is not smart
+
+IF x is lazy
+ TRUE
+  ASSERT x is not hardworking
+
+IF x is hardworking
+ TRUE
+  ASSERT x is not lazy
+
+IF x is polite
+ TRUE
+  ASSERT x is not rude
+
+IF x is rude
+ TRUE
+  ASSERT x is not polite
+
+IF x is generous
+ TRUE
+  ASSERT x is not greedy
+
+IF x is greedy
+ TRUE
+  ASSERT x is not generous
+
+IF x is quiet
+ TRUE
+  ASSERT x is not loud
+
+IF x is loud
+ TRUE
+  ASSERT x is not quiet
+
+IF x is careful
+ TRUE
+  ASSERT x is not careless
+
+IF x is careless
+ TRUE
+  ASSERT x is not careful
+
+IF x is fast
+ TRUE
+  ASSERT x is not slow
+
+IF x is slow
+ TRUE
+  ASSERT x is not fast
+
+IF x is heavy
+ TRUE
+  ASSERT x is not light
+
+IF x is light
+ TRUE
+  ASSERT x is not heavy
+
+IF x is wet
+ TRUE
+  ASSERT x is not dry
+
+IF x is dry
+ TRUE
+  ASSERT x is not wet
+
+# ---- more orderings: reversible, one-way, and they chain ----
+
+IF x is bigger than y
+ TRUE
+  IF y is bigger than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is smaller than x
+
+IF x is smaller than y
+ TRUE
+  IF y is smaller than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is bigger than x
+
+IF x is bigger than y
+ TRUE
+  IF y is bigger than z
+   TRUE
+    ASSERT x is bigger than z
+
+IF x is faster than y
+ TRUE
+  IF y is faster than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is slower than x
+
+IF x is slower than y
+ TRUE
+  IF y is slower than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is faster than x
+
+IF x is faster than y
+ TRUE
+  IF y is faster than z
+   TRUE
+    ASSERT x is faster than z
+
+IF x is heavier than y
+ TRUE
+  IF y is heavier than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is lighter than x
+
+IF x is lighter than y
+ TRUE
+  IF y is lighter than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is heavier than x
+
+IF x is heavier than y
+ TRUE
+  IF y is heavier than z
+   TRUE
+    ASSERT x is heavier than z
+
+IF x is smarter than y
+ TRUE
+  IF y is smarter than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is dumber than x
+
+IF x is dumber than y
+ TRUE
+  IF y is dumber than x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is smarter than x
+
+IF x is smarter than y
+ TRUE
+  IF y is smarter than z
+   TRUE
+    ASSERT x is smarter than z
+
+IF x is north of y
+ TRUE
+  IF y is north of x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is south of x
+
+IF x is south of y
+ TRUE
+  IF y is south of x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is north of x
+
+IF x is north of y
+ TRUE
+  IF y is north of z
+   TRUE
+    ASSERT x is north of z
+
+IF x is east of y
+ TRUE
+  IF y is east of x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is west of x
+
+IF x is west of y
+ TRUE
+  IF y is west of x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is east of x
+
+IF x is east of y
+ TRUE
+  IF y is east of z
+   TRUE
+    ASSERT x is east of z
+
+IF x is above y
+ TRUE
+  IF y is above x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is below x
+
+IF x is below y
+ TRUE
+  IF y is below x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is above x
+
+IF x is above y
+ TRUE
+  IF y is above z
+   TRUE
+    ASSERT x is above z
+
+IF x is senior to y
+ TRUE
+  IF y is senior to x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is junior to x
+
+IF x is junior to y
+ TRUE
+  IF y is junior to x
+   TRUE
+    THROW
+  ASSERT x is not y
+  ASSERT y is senior to x
+
+IF x is senior to y
+ TRUE
+  IF y is senior to z
+   TRUE
+    ASSERT x is senior to z
+
+# ---- nobody is both parent and child of the same person ----
+
+IF x is y's father
+ TRUE
+  IF x is y's son
+   TRUE
+    THROW
+
+IF x is y's father
+ TRUE
+  IF x is y's daughter
+   TRUE
+    THROW
+
+IF x is y's mother
+ TRUE
+  IF x is y's son
+   TRUE
+    THROW
+
+IF x is y's mother
+ TRUE
+  IF x is y's daughter
+   TRUE
+    THROW
+
+IF x is y's son
+ TRUE
+  IF y is x's son
+   TRUE
+    THROW
+
+IF x is y's son
+ TRUE
+  IF y is x's daughter
+   TRUE
+    THROW
+
+IF x is y's daughter
+ TRUE
+  IF y is x's son
+   TRUE
+    THROW
+
+IF x is y's daughter
+ TRUE
+  IF y is x's daughter
+   TRUE
+    THROW
+
+IF x is a teacher
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a doctor
+ TRUE
+  ASSERT x is a person
+  ASSERT x is an adult
+
+IF x is a student
+ TRUE
+  ASSERT x is a person

@@ -1,4 +1,5 @@
 from .base import *
+import functools
 import itertools
 import copy
 from .decode import *
@@ -16,6 +17,9 @@ VARS = ("x", "y", "z", "w")   # rule variables; each ranges over entities
 ALL_VARS = VARS + tuple(f"k{i}" for i in range(1, 9))   # every variable name rules may use
 NE = "!="         # rel key: ids an entity is known to differ from (hard fact)
 SOFT = "~="       # rel key: ids assumed different because of their names (default)
+
+
+CONTRADICTS = "contradicts what I already know"
 
 
 class Contradiction(Exception):
@@ -128,6 +132,12 @@ def parse(s):
     if not lines:
         return []
     return parse_block(0, lines[0][0])[0]
+
+
+@functools.lru_cache(maxsize=8)
+def _parsed(text):
+    """Parsing hundreds of rules is slow and the result never changes: do it once."""
+    return parse(text)
 
 
 def show(x, level=0):
@@ -246,7 +256,7 @@ def describe(prop):
         c = p.children
         if p.name == "not" and len(c) == 1:
             return "it is not true that " + clause(c[0])
-        if len(c) == 2 and c[1].children and p.name in ("think", "know", "say"):
+        if len(c) == 2 and c[1].children and p.name in ("think", "know", "say", "hope", "fear"):
             return f"{term_text(c[0])} {_present(p.name, c[0])} that {clause(c[1])}"
         if len(c) == 1:
             return say_fact(("unary", p.name, c[0]))
@@ -337,12 +347,14 @@ def _make_nested_table(parent_table):
     sub_table.curr = parent_table.curr
     sub_table._version = 0
     sub_table.depth = parent_table.depth + 1
+    sub_table.max_depth = parent_table.max_depth
     return sub_table
 
 
 class Table:
     MAX_ROUNDS = 100
-    MAX_DEPTH = 2          # how deeply "x knows that y thinks that ..." tables may nest
+    MAX_DEPTH = 2          # how far RULES may nest "x knows that x knows that ..."
+    LIMIT = 5              # how deeply a told statement may nest
     last_error = None      # why the latest context() call returned None
 
     # attributes derived from the rules; never mutated, so shared between copies
@@ -355,9 +367,10 @@ class Table:
         self.curr = 0
         self._version = 0      # bumped whenever entities are created / merged / restored
         self.depth = 0         # nesting level of attitude tables
+        self.max_depth = self.MAX_DEPTH
 
         if isinstance(rules, str):
-            self.rule = parse(rules)
+            self.rule = _parsed(rules)
         else:
             self.rule = rules
 
@@ -390,7 +403,7 @@ class Table:
         ]
         # rules that are run to a fixed point (everything except templates)
         self.inference_rules = [
-            (r, self._rule_vars(r)) for r in self.rule
+            (r, self._rule_vars(r), self._needed(r)) for r in self.rule
             if not (isinstance(r, tuple) and r[0] == "ASK") and not (
                 isinstance(r, tuple) and r[0] in _DECLARATIONS
             )
@@ -664,15 +677,46 @@ class Table:
                     if tj is None:
                         continue
                     if key in self.relations:
-                        add(("link", key, t, tj))
+                        if not contain(t, tj):
+                            add(("link", key, t, tj))
                     elif key not in self.hidden:
                         add(("binary", key, t, tj))
         return out
 
+    def minds(self):
+        """Sentences for what each person thinks, knows, says ..., and does not."""
+        out = []
+        for i, ent in sorted(self.table_entry_list.items()):
+            term = self._term_for(i)
+            if term is None:
+                continue
+            who = swap_pronouns(term)
+            for key, props in sorted(ent.claims.items()):
+                if key.startswith("!"):
+                    aux = "do" if who.name in ("i", "you") and not who.children else "does"
+                    for p in props:
+                        if key == "!want" and len(p.children) == 1:
+                            wish = describe(p).replace(f"{term_text(who)} is ", "to be ", 1)
+                            out.append(f"{term_text(who)} {aux} not want {wish}")
+                        else:
+                            link = "it to be true that" if key == "!want" else "that"
+                            out.append(f"{term_text(who)} {aux} not {key[1:]} {link} {describe(p)}")
+                else:
+                    query = TreeNode(key, [term, TreeNode("what")])
+                    out += self._query(query) or []
+        return list(dict.fromkeys(out))
+
     def _holder_facts(self, att, holder):
         """Facts an entity holds under an attitude (None if nothing is known)."""
         if holder.name == "you" and not holder.children and att != "want":
-            return self.facts()               # the table is what *I* (the AI) was told
+            # what i was told, plus what i was told that i think
+            who = self.create_node(holder, CREATE_NONE)
+            sub = None if who is None else self.table_entry_list[self._find(who)].know.get(att)
+            if sub is None:
+                return self.facts()
+            mine = sub.facts()
+            return mine + [f for f in self.facts() if f not in mine and not (
+                f[0] == "unary" and sub.question(TreeNode(f[1], [f[2]])) is False)]
         who = self.create_node(holder, CREATE_NONE)
         if who is None:
             return None
@@ -794,6 +838,7 @@ class Table:
 
     def copy_table(self, other):
         self._restore(other._snapshot())
+        self.max_depth = other.max_depth
 
     def _consistent(self, fn):
         # Note: if fn() merely returns False (fact not representable) this still
@@ -962,11 +1007,15 @@ class Table:
 
         if eq.name in self.attitudes and len(eq.children) == 2:
             if not positive:
-                return False
+                return self._deny(eq, create)
             who = self.create_node(eq.children[0], create)
             if who is None:
                 return False
             prop = eq.children[1]
+            holder = self.table_entry_list[self._find(who)]
+            names = [eq.name] + sorted(self._entailed(eq.name))
+            if any(self._named(prop) in holder.claims.get("!" + n, []) for n in names):
+                raise Contradiction("it was denied earlier")
             if eq.name in self.speech:
                 # only record it: people may say false or contradictory things
                 self.table_entry_list[self._find(who)].add_claim(eq.name, self._named(prop))
@@ -974,7 +1023,7 @@ class Table:
             if eq.name in self.factive:
                 if not self._assert_expr(prop, True, create):
                     return False
-            if self.depth >= self.MAX_DEPTH:
+            if self.depth >= self.max_depth:
                 return True          # too deeply nested: stop (avoids endless know-that-know-that)
             prop = self._named(prop)
             ent = self.table_entry_list[self._find(who)]
@@ -982,9 +1031,16 @@ class Table:
                 if name not in ent.know:
                     ent.know[name] = _make_nested_table(self)
                 if not ent.know[name].context(prop):
+                    if ent.know[name].last_error == CONTRADICTS:
+                        raise Contradiction(
+                            f"belief:{term_text(swap_pronouns(eq.children[0]))}:{name}")
                     return False
                 ent.add_claim(name, prop)
                 self._sync_refs(ent.know[name])
+                # what was just learnt must not imply something denied earlier
+                if any(ent.know[name].question(d) is True
+                       for d in ent.claims.get("!" + name, [])):
+                    raise Contradiction("it was denied earlier")
             return True
 
         if eq.name == "equal" and len(eq.children) == 2:
@@ -1036,6 +1092,22 @@ class Table:
 
         return False
 
+    def _deny(self, eq, create):
+        """"x does not think / know / say that P": remember the denial."""
+        who = self.create_node(eq.children[0], create)
+        if who is None:
+            return False
+        ent = self.table_entry_list[self._find(who)]
+        prop = self._named(eq.children[1])
+        if eq.name in self.speech:
+            held = prop in ent.claims.get(eq.name, [])
+        else:
+            held = eq.name in ent.know and ent.know[eq.name].question(prop) is True
+        if held:
+            raise Contradiction("it was stated earlier")
+        ent.add_claim("!" + eq.name, prop)
+        return True
+
     def _eval(self, eq, create=CREATE_NONE):
         if eq.name == "not" and len(eq.children) == 1:
             v = self._eval(eq.children[0], create)
@@ -1046,6 +1118,10 @@ class Table:
             if who is None:
                 return None
             ent = self.table_entry_list[self._find(who)]
+            # denying "think" also denies "know", which would imply it
+            if any(self._named(eq.children[1]) in ent.claims.get("!" + n, [])
+                   for n in [eq.name, *self._entailed(eq.name)]):
+                return False
             if eq.name in self.speech:
                 said = self._named(eq.children[1]) in ent.claims.get(eq.name, [])
                 return True if said else None
@@ -1168,7 +1244,8 @@ class Table:
     def _present_keys(self):
         keys = set()
         for ent in self.table_entry_list.values():
-            keys.update(ent.attr)
+            # a denied fact ("false") can never satisfy a rule condition
+            keys.update(k for k, v in ent.attr.items() if v != "false")
             keys.update(ent.rel)
         return keys
 
@@ -1182,8 +1259,9 @@ class Table:
             self._apply_distinct()
             before = self._signature()
             ids = list(self.table_entry_list.keys())
-            for rule, variables in self.inference_rules:
-                if not self._needed(rule) <= self._present_keys():
+            present = self._present_keys()   # later additions run next round
+            for rule, variables, needed in self.inference_rules:
+                if not needed <= present:
                     continue
                 for combo in itertools.product(ids, repeat=len(variables)):
                     if any(i not in self.table_entry_list for i in combo):
@@ -1215,20 +1293,33 @@ class Table:
     # ------------------------------------------------------------------
     # public API
     # ------------------------------------------------------------------
+    def _nesting(self, eq):
+        deeper = max((self._nesting(c) for c in eq.children), default=0)
+        return deeper + (eq.name in self.attitudes and len(eq.children) == 2)
+
     def context(self, eq):
         self.last_error = None
         if not self._wellformed(eq):
             self.last_error = "not a statement I can store"
             return None
+        depth = self._nesting(eq)
+        if depth > self.LIMIT:
+            self.last_error = f"that is nested too deeply (at most {self.LIMIT} levels)"
+            return None
         snap = self._snapshot()
+        self.max_depth = max(self.max_depth, depth)
         try:
             if not self._assert_expr(eq, True, CREATE_PHANTOM):
                 self.last_error = "not supported, or unclear who is meant"
             else:
                 self._propagate()
                 return True
-        except Contradiction:
-            self.last_error = "contradicts what I already know"
+        except Contradiction as e:
+            self.last_error = CONTRADICTS
+            if str(e).startswith("belief:"):
+                _, holder, att = str(e).split(":", 2)
+                verb = att if holder in ("i", "you") else att + "s"
+                self.last_error = f"it contradicts what {holder} already {verb}"
         except RuntimeError:
             self.last_error = "the rules did not settle"
         self._restore(snap)

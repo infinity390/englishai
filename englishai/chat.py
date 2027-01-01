@@ -5,7 +5,8 @@ import traceback
 
 from .ai import describe_who
 from .base import TreeNode
-from .sentences import ask, split_message, tell
+from .sentences import (Unclear, ask, split_message, tell, _clean,
+                        _resolve_pronouns)
 from .code import add_name, code, is_question, keep_topic, normalize, say_fact, yes_no
 from .infer import Table, swap_pronouns
 
@@ -25,6 +26,10 @@ HELP = """Tell me things, or ask me things.
                does alice have a brother / why is mary dead
   family:      bob is my uncle / mary is john's wife / tom is my best friend
   describing:  john is tall / mary is asleep / bob is rich
+  roles:       john is mary's teacher / bob employs tom / sam is my enemy
+  comparing:   john is taller than bob / who is older than me
+  living:      sam is a dog / is sam an animal / tom is an engineer
+  ordering:    john is faster than bob / anna is north of lisa
   names:       add name zara
   commands:    help, memory, undo, forget that ..., reset, bye
 In what you type, "i" means you and "you" means me."""
@@ -72,7 +77,19 @@ class ChatBot:
         if line.startswith("forget "):
             return self.forget(re.sub(r"^forget (that )?", "", line))
         # one message may hold several sentences
-        return "\n".join(self.sentence(s) for s in split_message(text))
+        replies, earlier = [], []
+        for s in split_message(text):
+            clause = _clean(s)
+            if earlier and re.search(r"\b(he|she|him|her)\b", clause):
+                try:
+                    clause = _resolve_pronouns(earlier + [clause], self.table.question)[-1]
+                except Unclear as e:
+                    replies.append(str(e) + ".")
+                    continue
+                s = clause + ("?" if s.endswith("?") else "")
+            earlier.append(clause)
+            replies.append(self.sentence(s))
+        return "\n".join(replies)
 
     def sentence(self, text):
         line = tidy(text)
@@ -137,13 +154,14 @@ class ChatBot:
             swapped = tuple(swap_pronouns(x) if isinstance(x, TreeNode) else x for x in fact)
             facts.append(say_fact(swapped))
         return "\n".join(["you told me:"] + ["  " + s for s in self.told]
-                         + ["so i hold these facts:"] + ["  " + s for s in facts])
+                         + ["so i hold these facts:"]
+                         + ["  " + s for s in facts + self.table.minds()])
 
 
 def chatbot():
     """Start chatting in the terminal.  Type bye to leave."""
     bot = ChatBot()
-    print("englishai 7. type help for examples, bye to leave.")
+    print("englishai 10. type help for examples, bye to leave.")
     while True:
         try:
             text = input("you> ")

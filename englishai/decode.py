@@ -16,7 +16,8 @@ def actor_to_phrase(node, obj_form=False):
         "brother",
         "daughter",
         "son",
-        "spouse", "husband", "wife", "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin"
+        "spouse", "husband", "wife", "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin",
+        "teacher", "student", "boss", "employee", "doctor", "patient", "neighbor", "classmate", "colleague", "enemy"
     }
     allowed_pronouns = {
         "i", "you", "he", "she", "we", "they"

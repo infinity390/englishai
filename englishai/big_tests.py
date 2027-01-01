@@ -599,6 +599,73 @@ are sam and lisa friends => True
 is sam lisa's friend => True
 are john and tom tall => True
 is bob short => False
+
+
+john teaches mary
+john teaches bob
+
+is john mary's teacher => True
+is mary john's student => True
+are mary and bob classmates => True
+who is my teacher => i do not know who your teacher is
+is mary bob's teacher => None
+
+
+tom employs mary
+bob is tom's employee
+
+is tom mary's boss => True
+is mary bob's colleague => True
+are mary and bob colleagues => True
+is bob tom's employee => True
+
+
+anna is john's doctor
+bob is john's enemy
+
+is john anna's patient => True
+is john bob's enemy => True
+is bob john's friend => False
+does bob trust john => False
+
+
+sam is my friend
+peter is lisa's neighbour
+
+does sam trust me => True
+is lisa peter's neighbor => True
+
+
+john is taller than bob
+bob is taller than tom
+
+is john taller than tom => True
+is tom shorter than john => True
+is tom taller than john => False
+who is taller than tom => has: john, bob
+is john older than tom => None
+
+
+mary is older than alice
+alice is not richer than mary
+
+is alice younger than mary => True
+is alice older than mary => False
+is alice richer than mary => False
+
+
+john thinks that bob is stronger than tom
+
+does john think that bob is stronger than tom => True
+is bob stronger than tom => None
+
+
+mary is starving
+john is asleep
+
+is mary full => False
+is john busy => False
+is mary tired => None
 """
 
 

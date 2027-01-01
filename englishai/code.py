@@ -37,6 +37,7 @@ def parse_noun_phrase(words):
         "brother", "sister",
         "son", "daughter",
         "friend", "spouse", "husband", "wife", "grandfather", "grandmother", "grandson", "granddaughter", "uncle", "aunt", "nephew", "niece", "cousin",
+        "teacher", "student", "boss", "employee", "doctor", "patient", "neighbor", "classmate", "colleague", "enemy",
         "boy",
         "girl",
         "me",
@@ -163,6 +164,8 @@ def parse_adjective(words):
         "happy": "happy",
         "sad": "sad",
         "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm",
+        "hungry": "hungry", "full": "full", "busy": "busy", "free": "free", "tired": "tired", "rested": "rested", "guilty": "guilty", "innocent": "innocent", "clean": "clean", "dirty": "dirty",
+        "excited": "excited", "bored": "bored", "proud": "proud", "ashamed": "ashamed", "hopeful": "hopeful", "hopeless": "hopeless", "relaxed": "relaxed", "nervous": "nervous", "confident": "confident", "shy": "shy", "kind": "kind", "cruel": "cruel", "brave": "brave", "cowardly": "cowardly", "smart": "smart", "foolish": "foolish", "lazy": "lazy", "hardworking": "hardworking", "polite": "polite", "rude": "rude", "generous": "generous", "greedy": "greedy", "quiet": "quiet", "loud": "loud", "careful": "careful", "careless": "careless", "fast": "fast", "slow": "slow", "heavy": "heavy", "light": "light", "wet": "wet", "dry": "dry", "lonely": "lonely", "surprised": "surprised", "curious": "curious", "jealous": "jealous", "thirsty": "thirsty", "injured": "injured", "infected": "infected", "feverish": "feverish",
         "alive": "live",
         "dead": "die"
     }
@@ -305,12 +308,14 @@ VERB_VOCAB = {
     "did", "done",
     "had",
     "has",
-    "does"
+    "does",
+    "teach", "taught", "employ", "treat", "trust"
 }
 
 VERB_IRREGULAR = {
     "ate": ("eat", "past"),
     "met": ("meet", "past"),
+    "taught": ("teach", "past"),
     "went": ("go", "past"),
     "gone": ("go", "past"),
     "saw": ("see", "past"),
@@ -430,6 +435,13 @@ PRONOUNS = ["she", "he", "i", "we", "they", "you"]
 VALID_NOUNS = {
     "boy", "girl", "father", "mother", "friend"
 }
+
+
+VALID_NOUNS |= {"animal", "plant", "organism", "mammal", "bird", "fish", "reptile", "amphibian", "insect", "dog", "cat", "cow", "horse", "lion", "tiger", "elephant", "monkey", "whale", "rabbit", "goat", "sheep", "deer", "wolf", "person", "parrot", "eagle", "crow", "peacock", "penguin", "owl", "sparrow", "duck", "shark", "salmon", "tuna", "sardine", "snake", "lizard", "turtle", "crocodile", "frog", "toad", "salamander", "ant", "bee", "butterfly", "mosquito", "beetle", "tree", "flower", "mango", "banyan", "coconut", "neem", "rose", "lotus", "jasmine", "lily", "farmer", "pilot", "chef", "engineer", "artist", "lawyer", "singer", "writer", "nurse", "driver", "painter", "dancer", "carpenter", "tailor", "scientist", "soldier", "baby", "teenager", "adult", "senior"}
+
+
+ROLE_NOUNS = {"doctor", "teacher", "student"}
+VALID_NOUNS |= ROLE_NOUNS
 
 
 def validate_noun(word):
@@ -830,10 +842,12 @@ def parse_wh(words):
 POSSESSIVE = {"i": "my", "you": "your", "he": "his", "she": "her",
               "it": "its", "we": "our", "they": "their"}
 ADJECTIVE_OF = {"die": "dead", "live": "alive", "happy": "happy", "sad": "sad",
-                "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm"}
+                "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm",
+                "hungry": "hungry", "full": "full", "busy": "busy", "free": "free", "tired": "tired", "rested": "rested", "guilty": "guilty", "innocent": "innocent", "clean": "clean", "dirty": "dirty",
+                "excited": "excited", "bored": "bored", "proud": "proud", "ashamed": "ashamed", "hopeful": "hopeful", "hopeless": "hopeless", "relaxed": "relaxed", "nervous": "nervous", "confident": "confident", "shy": "shy", "kind": "kind", "cruel": "cruel", "brave": "brave", "cowardly": "cowardly", "smart": "smart", "foolish": "foolish", "lazy": "lazy", "hardworking": "hardworking", "polite": "polite", "rude": "rude", "generous": "generous", "greedy": "greedy", "quiet": "quiet", "loud": "loud", "careful": "careful", "careless": "careless", "fast": "fast", "slow": "slow", "heavy": "heavy", "light": "light", "wet": "wet", "dry": "dry", "lonely": "lonely", "surprised": "surprised", "curious": "curious", "jealous": "jealous", "thirsty": "thirsty", "injured": "injured", "infected": "infected", "feverish": "feverish"}
 VERB_PAST = {"kill": "killed", "eat": "ate", "give": "gave", "take": "took",
              "go": "went", "tell": "told", "say": "said", "come": "came",
-             "run": "ran", "walk": "walked", "marry": "married", "meet": "met", "see": "saw", "help": "helped"}
+             "run": "ran", "walk": "walked", "marry": "married", "meet": "met", "teach": "taught", "see": "saw", "help": "helped"}
 OBJECT_PRONOUNS = {"i": "me", "he": "him", "she": "her", "we": "us", "they": "them"}
 
 
@@ -891,6 +905,8 @@ def say_fact(fact):
     if kind == "unary":
         return f"{term_text(fact[2])} {_predicate(fact[1], fact[2])}"
     _, rel, a, b = fact
+    if rel in COMPARATIVES:
+        return f"{term_text(a)} {_be(a)} {phrase(rel)} {term_text(b, object_form=True)}"
     verb = VERB_PAST.get(rel) or _present(rel, a)
     return f"{term_text(a)} {verb} {term_text(b, object_form=True)}"
 
@@ -1064,6 +1080,43 @@ def parse_judgement(words):
     return None
 
 
+# comparative -> its opposite
+COMPARATIVES = {"taller": "shorter", "shorter": "taller", "older": "younger",
+                "younger": "older", "richer": "poorer", "poorer": "richer",
+                "stronger": "weaker", "weaker": "stronger", "bigger than": "smaller than", "smaller than": "bigger than", "faster than": "slower than", "slower than": "faster than", "heavier than": "lighter than", "lighter than": "heavier than", "smarter than": "dumber than", "dumber than": "smarter than", "north of": "south of", "south of": "north of", "east of": "west of", "west of": "east of", "above": "below", "below": "above", "senior to": "junior to", "junior to": "senior to"}
+
+
+def phrase(word):
+    """"taller" -> "taller than"; "north of" is already whole."""
+    return word if " " in word or word in ("above", "below") else word + " than"
+
+
+def parse_comparison(words):
+    """a is taller than b / is a taller than b / who is taller than b"""
+    text = " ".join(words).lower()
+    words_re = "|".join(phrase(w) for w in COMPARATIVES)
+    be = r"(?:is|am|are|was|were)"
+    question = re.fullmatch(rf"{be}( not)? (.+?) ({words_re}) (.+)", text)
+    statement = re.fullmatch(rf"(.+?) {be}( not)? ({words_re}) (.+)", text)
+    if question:
+        neg, left, word, right = question.groups()
+    elif statement:
+        left, neg, word, right = statement.groups()
+    else:
+        return None
+    word = word.removesuffix(" than")
+    right = AS_SUBJECT.get(right, right)
+    if not _np(right) or not (left == "who" or _np(left)):
+        return None
+    a = TreeNode("who") if left == "who" else actor(left.split())["tree"]
+    tree = normalize_synonyms(TreeNode(word, [a, actor(right.split())["tree"]]))
+    if left == "who":
+        return TreeNode("query", [tree])
+    if question:
+        tree = tree.fx("question")
+    return TreeNode("not", [tree]) if neg else tree
+
+
 def parse_core(sentence):
     """The original grammar.  code() rewrites other phrasings into what this reads."""
     words = sentence.split()
@@ -1071,6 +1124,9 @@ def parse_core(sentence):
     judgement = parse_judgement(words)
     if judgement is not None:
         return judgement
+    comparison = parse_comparison(words)
+    if comparison is not None:
+        return comparison
     wh = parse_wh(words)
     if wh is not None:
         return wh
@@ -1127,7 +1183,11 @@ WORDS = {
     "grandad": "grandfather", "grandma": "grandmother", "granny": "grandmother",
     "nana": "grandmother", "auntie": "aunt", "aunty": "aunt", "hubby": "husband",
     "pal": "friend", "buddy": "friend", "mate": "friend", "bestie": "friend",
+    # roles
+    "neighbour": "neighbor", "coworker": "colleague", "pupil": "student",
+    "foe": "enemy",
     # more adjectives
+    "starving": "hungry", "exhausted": "tired",
     "sleeping": "asleep", "wealthy": "rich", "ill": "sick", "unwell": "sick",
     "glad": "happy", "unhappy": "sad", "mad": "angry",
     # more verbs
@@ -1225,7 +1285,8 @@ def normalize(sentence):
 # -- small helpers ----------------------------------------------------------
 BE = r"(?:is|am|are|was|were)"
 KIN = (r"(?:grandfather|grandmother|grandson|granddaughter|father|mother|brother|"
-       r"sister|son|daughter|husband|wife|spouse|uncle|aunt|nephew|niece|cousin|friend)")
+       r"sister|son|daughter|husband|wife|spouse|uncle|aunt|nephew|niece|cousin|friend|" +
+       r"teacher|student|boss|employee|doctor|patient|neighbor|classmate|colleague|enemy)")
 GENDERED = {"grandparent": ("grandfather", "grandmother"),
             "grandchild": ("grandson", "granddaughter"), "parent": ("father", "mother"), "child": ("son", "daughter"),
             "sibling": ("brother", "sister")}
@@ -1300,10 +1361,12 @@ def _split_pair(text):
 # -- phrase rewrites: each returns a plainer sentence, or None ---------------
 PASSIVE = {"killed": "killed", "loved": "loved", "hated": "hated",
            "seen": "saw", "helped": "helped", "liked": "liked",
-           "met": "met", "hit": "hit"}
+           "met": "met", "hit": "hit", "taught": "taught",
+           "employed": "employs", "treated": "treated", "trusted": "trusts"}
 BASE_FORM = {"killed": "kill", "loved": "love", "hated": "hate",
              "seen": "see", "helped": "help", "liked": "like",
-             "met": "meet", "hit": "hit"}
+             "met": "meet", "hit": "hit", "taught": "teach",
+             "employed": "employ", "treated": "treat", "trusted": "trust"}
 
 
 def _rewrite_of(text):
@@ -1710,6 +1773,9 @@ def keep_topic(eq, found):
 
 RESERVED = set(WORDS) | set(CONTRACTIONS) | {"a", "an", "the", "and", "or", "not", "is", "are",
                                              "am", "was", "who", "what", "why", "dead", "alive"}
+
+
+RESERVED |= VALID_NOUNS | set(ADJECTIVE_OF.values())
 
 
 def add_name(name):

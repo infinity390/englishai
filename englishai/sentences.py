@@ -9,7 +9,7 @@ import re
 
 from .base import NAMES, TreeNode
 from .code import (ADJECTIVE_OF, NeedGender, actor, as_question, code, is_question,
-                   normalize, term_text, yes_no, _gender, _is_actor, _owner)
+                   normalize, term_text, yes_no, ROLE_NOUNS, VALID_NOUNS, _gender, _is_actor, _owner)
 from .infer import swap_pronouns
 
 
@@ -23,14 +23,16 @@ KINDS = {"parent": ("father", "mother"), "child": ("son", "daughter"),
          "father": ("father",), "mother": ("mother",),
          "grandparent": ("grandfather", "grandmother"),
          "grandchild": ("grandson", "granddaughter"),
-         "friend": ("friend",), "husband": ("husband",), "wife": ("wife",), "spouse": ("spouse",), "grandfather": ("grandfather",), "grandmother": ("grandmother",), "grandson": ("grandson",), "granddaughter": ("granddaughter",), "uncle": ("uncle",), "aunt": ("aunt",), "nephew": ("nephew",), "niece": ("niece",), "cousin": ("cousin",)}
+         "friend": ("friend",), "husband": ("husband",), "wife": ("wife",), "spouse": ("spouse",), "grandfather": ("grandfather",), "grandmother": ("grandmother",), "grandson": ("grandson",), "granddaughter": ("granddaughter",), "uncle": ("uncle",), "aunt": ("aunt",), "nephew": ("nephew",), "niece": ("niece",), "cousin": ("cousin",),
+         "teacher": ("teacher",), "student": ("student",), "boss": ("boss",), "employee": ("employee",), "doctor": ("doctor",), "patient": ("patient",), "neighbor": ("neighbor",), "classmate": ("classmate",), "colleague": ("colleague",), "enemy": ("enemy",)}
 PLURAL = {"parents": "parent", "children": "child", "kids": "child",
           "siblings": "sibling", "sisters": "sister", "brothers": "brother",
           "sons": "son", "daughters": "daughter",
-          "friends": "friend", "husbands": "husband", "spouses": "spouse", "grandfathers": "grandfather", "grandmothers": "grandmother", "grandsons": "grandson", "granddaughters": "granddaughter", "uncles": "uncle", "aunts": "aunt", "nephews": "nephew", "nieces": "niece", "cousins": "cousin", "wives": "wife", "grandparents": "grandparent", "grandchildren": "grandchild"}
+          "friends": "friend", "husbands": "husband", "spouses": "spouse", "grandfathers": "grandfather", "grandmothers": "grandmother", "grandsons": "grandson", "granddaughters": "granddaughter", "uncles": "uncle", "aunts": "aunt", "nephews": "nephew", "nieces": "niece", "cousins": "cousin", "wives": "wife", "grandparents": "grandparent", "grandchildren": "grandchild",
+          "teachers": "teacher", "students": "student", "bosses": "boss", "employees": "employee", "doctors": "doctor", "patients": "patient", "neighbors": "neighbor", "classmates": "classmate", "colleagues": "colleague", "enemies": "enemy"}
 MANY = "|".join(PLURAL)
 ONE = "|".join(KINDS)
-VERBS = r"likes|liked|like|marries|married|marry|meets|met|meet|hits|hit|kills|killed|kill|loves|loved|love|hates|hated|hate|sees|saw|see"
+VERBS = r"teaches|taught|teach|employs|employed|employ|treats|treated|treat|trusts|trusted|trust|likes|liked|like|marries|married|marry|meets|met|meet|hits|hit|kills|killed|kill|loves|loved|love|hates|hated|hate|sees|saw|see"
 THINKING = {"think": "thinks", "thinks": "thinks", "thought": "thought",
             "know": "knows", "knows": "knows", "knew": "knew",
             "say": "says", "says": "says", "said": "said",
@@ -73,6 +75,14 @@ def _possessive(owner):
     return " ".join(words) if _is_actor(words) else None
 
 
+# "dogs" -> "dog"; family and role plurals are handled by PLURAL instead
+KIND_PLURALS = {w + ("es" if w.endswith(("s", "ch", "sh", "x")) else "s"): w
+                for w in VALID_NOUNS - {"boy", "girl", "father", "mother", "friend"}
+                - {"sheep", "deer", "fish", "salmon", "tuna"}}
+KIND_PLURALS.update({"wolves": "wolf", "butterflies": "butterfly", "lilies": "lily",
+                     "babies": "baby", "mosquitoes": "mosquito", "mangoes": "mango"})
+
+
 # -- lists ------------------------------------------------------------------
 def expand(text):
     """"lucy and emma are my sisters" -> two plain sentences.  None if no list."""
@@ -100,12 +110,16 @@ def expand(text):
         if rest in ("boys", "girls", "men", "women"):
             noun = {"boys": "boy", "men": "boy", "girls": "girl", "women": "girl"}[rest]
             return [f"{s} {_be(s)}{neg} a {noun}" for s in people]
+        if rest in KIND_PLURALS:
+            noun = KIND_PLURALS[rest]
+            article = "an" if noun[0] in "aeiou" else "a"
+            return [f"{s} {_be(s)}{neg} {article} {noun}" for s in people]
         owned = re.fullmatch(rf"(.+) ({MANY})", rest)
         if owned and _possessive(owned[1]):
             return [f"{s} {_be(s)}{neg} {owned[1]} {PLURAL[owned[2]]}" for s in people]
         if rest in ADJECTIVE_OF.values():
             return [f"{s} {_be(s)}{neg} {rest}" for s in people]
-        if rest in ("sisters", "brothers", "friends", "cousins") and len(people) == 2:
+        if rest in ("sisters", "brothers", "friends", "cousins", "neighbors", "classmates", "colleagues", "enemies") and len(people) == 2:
             a, b = people
             noun = PLURAL[rest]
             return [f"{a} {_be(a)}{neg} {_owner(b)} {noun}",
@@ -113,6 +127,12 @@ def expand(text):
         if rest == "siblings" and len(people) > 2:
             return [f"{a} and {b} are{neg} siblings" for a, b in zip(people, people[1:])]
         return None
+
+    # "john and bob do not think that ..."
+    m = re.fullmatch(r"(?:both )?(.+?) (?:do|did) not (think|know|say|hope|fear) (?:that )?(.+)", text)
+    if m and _names(m[1]):
+        return [f"{s} {'do' if s in ('i', 'you') else 'does'} not {m[2]} that {m[3]}"
+                for s in _names(m[1])]
 
     # several people think or say the same thing
     m = re.fullmatch(rf"(?:both )?(.+?) ({'|'.join(THINKING)}) (?:that )?(.+)", text)
@@ -144,7 +164,8 @@ def _nonsense(tree):
     while tree.name == "not":
         tree = tree.children[0]
     return len(tree.children) < 2 and (
-        not tree.children or tree.name in NAMES or tree.name in KINDS
+        not tree.children or tree.name in NAMES
+        or (tree.name in KINDS and tree.name not in ROLE_NOUNS)
         or tree.name in ("i", "you", "he", "she", "we", "they"))
 
 
@@ -264,6 +285,9 @@ def tell(table, sentence):
             if is_question(tree):
                 return "that is a question, not a statement"
             if _nonsense(tree):
+                return "not understood: that is not a whole sentence"
+            bare = tree.children[0] if tree.name == "not" else tree
+            if len(bare.children) == 1 and bare.name in trial.attitudes:
                 return "not understood: that is not a whole sentence"
             if not trial.context(tree):
                 return trial.last_error
@@ -399,7 +423,7 @@ def ask(table, sentence):
             if all(t is not None and is_question(t) for t in trees):
                 return ("value", _all([yes_no(table, t) for t in trees]))
         m = (re.fullmatch(rf"(are|were) (?:both )?(.+?) ((?:my|your|\S+'s) (?:{MANY}))", text)
-             or re.fullmatch(rf"(are|were) (?:both )?(.+?) ({'|'.join(ADJECTIVE_OF.values())}|boys|girls|sisters|brothers|friends|cousins)", text))
+             or re.fullmatch(rf"(are|were) (?:both )?(.+?) ({'|'.join(ADJECTIVE_OF.values())}|boys|girls|{'|'.join(KIND_PLURALS)}|sisters|brothers|friends|cousins|neighbors|classmates|colleagues|enemies)", text))
         if m and _names(m[2]):
             parts = expand(f"{m[2]} are {m[3]}")
         else:
