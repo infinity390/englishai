@@ -29,9 +29,9 @@ def describe_who(table, target, found):
     return f"{subject} {verb} {_join(others)}"
 
 
-def _parse(sentence):
+def _parse(sentence, table):
     try:
-        return code(sentence)
+        return code(sentence, ask=table.question)
     except Exception as e:
         return str(e) or "could not parse"
 
@@ -44,13 +44,13 @@ def answer(text, return_table=False):
         t = Table()
         lines = []
         for item in context:
-            eq = _parse(item)
+            eq = _parse(item, t)
             if not isinstance(eq, TreeNode):
                 lines.append(f"rejected: {item} (not understood: {eq or 'no meaning found'})")
             elif not t.context(eq):
                 lines.append(f"rejected: {item} ({t.last_error})")
         for item in question:
-            eq = _parse(item)
+            eq = _parse(item, t)
             if not isinstance(eq, TreeNode):
                 lines.append(f"not understood: {item} ({eq or 'no meaning found'})")
             elif eq.name in ["query", "who"]:
@@ -60,9 +60,9 @@ def answer(text, return_table=False):
                 elif eq.name == "who":
                     lines.append(describe_who(t, eq.children[0], found))
                 else:
-                    lines.append(", ".join(found))
+                    lines.append(", ".join(keep_topic(eq, found)))
             else:
-                lines.append(str(t.question(eq)))
+                lines.append(str(yes_no(t, eq)))
         return "\n".join(lines), t
 
     results = [helper(block) for block in text.strip().split("\n\n\n")]

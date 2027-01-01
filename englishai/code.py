@@ -1,6 +1,7 @@
 from .base import *
 import itertools
 import copy
+import re
 
 
 def combine_relation(node):
@@ -1071,7 +1072,8 @@ def parse_judgement(words):
     return None
 
 
-def code(sentence):
+def parse_core(sentence):
+    """The original grammar.  code() rewrites other phrasings into what this reads."""
     words = sentence.split()
     lower = [w.lower() for w in words]
     judgement = parse_judgement(words)
@@ -1101,3 +1103,596 @@ def code(sentence):
             if out3 is not None:
                 return out3
     return actor(words)["tree"]
+
+
+# ---------------------------------------------------------------------------
+# phrasing front-end
+#
+# Everything below turns other ways of saying something into sentences, or
+# directly into the trees, that the grammar above already produces.  It adds no
+# new node names.  Order: normalize words, unwrap questions, rewrite phrases,
+# then parse.
+# ---------------------------------------------------------------------------
+CONTRACTIONS = {
+    "i'm": "i am", "im": "i am", "you're": "you are", "youre": "you are",
+    "he's": "he is", "she's": "she is", "who's": "who is", "whos": "who is",
+    "what's": "what is", "whats": "what is", "that's": "that is",
+    "it's": "it is", "isn't": "is not", "isnt": "is not",
+    "aren't": "are not", "arent": "are not", "wasn't": "was not",
+    "wasnt": "was not", "weren't": "were not", "werent": "were not",
+    "don't": "do not", "dont": "do not", "doesn't": "does not",
+    "doesnt": "does not", "didn't": "did not", "didnt": "did not",
+    "hasn't": "has not", "hasnt": "has not", "haven't": "have not",
+    "havent": "have not", "u": "you", "r": "are"}
+
+# one word for one word
+WORDS = {
+    # family
+    "dad": "father", "daddy": "father", "papa": "father", "pop": "father",
+    "mom": "mother", "mum": "mother", "mommy": "mother", "mummy": "mother",
+    "mama": "mother", "ma": "mother", "bro": "brother", "sis": "sister",
+    "kid": "child",
+    # people
+    "man": "boy", "guy": "boy", "dude": "boy", "lad": "boy",
+    "woman": "girl", "lady": "girl", "gal": "girl",
+    # kill
+    "murder": "kill", "murders": "kills", "murdered": "killed",
+    "murdering": "killing", "slay": "kill", "slays": "kills", "slew": "killed",
+    "slain": "killed", "assassinate": "kill", "assassinates": "kills",
+    "assassinated": "killed", "murderer": "killer",
+    # think / know / say
+    "believe": "think", "believes": "thinks", "believed": "thought",
+    "reckon": "think", "reckons": "thinks", "reckoned": "thought",
+    "suppose": "think", "supposes": "thinks", "supposed": "thought",
+    "assume": "think", "assumes": "thinks", "assumed": "thought",
+    "realize": "know", "realizes": "knows", "realized": "knew",
+    "realise": "know", "realises": "knows", "realised": "knew",
+    "claim": "say", "claims": "says", "claimed": "said",
+    "state": "say", "states": "says", "stated": "said",
+    "insist": "say", "insists": "says", "insisted": "said",
+    "assert": "say", "asserts": "says", "asserted": "said",
+    "declare": "say", "declares": "says", "declared": "said",
+    # dead
+    "deceased": "dead", "lifeless": "dead", "perish": "die",
+    "perishes": "dies", "perished": "died"}
+
+
+def _want(match):
+    """The form of "want" that agrees with the word before."""
+    subject, past = match.group(1), match.group("past")
+    if past:
+        return f"{subject} wanted to"
+    plain = subject in ("i", "you", "we", "they")
+    return f"{subject} {'want' if plain else 'wants'} to"
+
+
+def _aint(match):
+    subject = match.group(1)
+    be = "am" if subject == "i" else "are" if subject in ("you", "we", "they") else "is"
+    return f"{subject} {be} not"
+
+
+PHRASES = [
+    (r"\b(\S+) ain'?t\b", _aint),
+    (r"\b(\S+)'s (?=(dead|alive|a|an|not|lying|wrong|right|mistaken|male|female)\b)", r"\1 is "),
+    (r"\b(\S+)'s (?=(not )?(killed|murdered|loved|hated|seen|helped) by\b)", r"\1 is "),
+    (r"\b(please|pls|plz|actually|really|totally|definitely|still|also|just|at all)\b", ""),
+    (r"^(so|well|hey|ok|okay) ", ""),
+    (r"\bnever\b", "not"),
+    (r"\bno longer (alive|living)\b", "not alive"),
+    (r"\b(is|am|are) no (boy|girl)\b", r"\1 not a \2"),
+    (r"\b(is|am|are)( not)? male$", r"\1\2 a boy"),
+    (r"\b(is|am|are)( not)? female$", r"\1\2 a girl"),
+    (r"^(is|am|are)( not)? (.+) male$", r"\1\2 \3 a boy"),
+    (r"^(is|am|are)( not)? (.+) female$", r"\1\2 \3 a girl"),
+    (r"\ba male\b", "a boy"),
+    (r"\ba female\b", "a girl"),
+    (r"(?<=\S )(living|breathing)$", "alive"),
+    (r"\b(passed away|passed on|kicked the bucket)\b", "died"),
+    (r"\bpasses (away|on)\b", "dies"),
+    (r"\bpass (away|on)\b", "die"),
+    (r"\b(\S+) would(?P<past>) (?:like|love) to\b", _want),
+    (r"\b(\S+) (?:(?P<past>wished|desired)|wishes|wish|desires|desire) to\b", _want),
+    (r"\b(\S+) (?P<past>)wanna\b", _want),
+    (r"\b(is|are|am)( not)? (aware|conscious) (?=that\b)", lambda m: (
+        "does not know " if m[2] and m[1] == "is" else "do not know " if m[2]
+        else "knows " if m[1] == "is" else "know ")),
+    (r"\bwas aware (?=that\b)", "knew "),
+    (r"\b(?:is|was) (sure|certain|convinced) (?=that\b)", "thinks "),
+    (r"\b(?:am|are) (sure|certain|convinced) (?=that\b)", "think "),
+]
+
+
+def normalize(sentence):
+    """Lower case, no punctuation, contractions and synonyms written out."""
+    text = sentence.lower().replace("\u2019", "'")
+    text = re.sub(r'[.?!,;:"]+', " ", text)
+    text = " ".join(CONTRACTIONS.get(w, w) for w in text.split())
+    for pattern, replacement in PHRASES:
+        text = " ".join(re.sub(pattern, replacement, text).split())
+    text = " ".join(WORDS.get(w, w) for w in text.split())
+    # "has killed" / "had died" mean the same here as "killed" / "died"
+    question = re.match(r"(?:has|have|had) (.+ (?:died|lied|killed\b.*|said\b.*))$", text)
+    if question:
+        return "did " + question[1]
+    return re.sub(r"\b(has|have|had) (?=(not )?(died|lied|killed|said)\b)", "", text)
+
+
+# -- small helpers ----------------------------------------------------------
+BE = r"(?:is|am|are|was|were)"
+KIN = r"(?:father|mother|brother|sister|son|daughter)"
+GENDERED = {"parent": ("father", "mother"), "child": ("son", "daughter"),
+            "sibling": ("brother", "sister")}
+OWNER = {"i": "my", "you": "your", "he": "his", "she": "her", "we": "our", "they": "their"}
+OWNED = {v: k for k, v in OWNER.items()}
+AS_SUBJECT = {"me": "i", "him": "he", "her": "she", "us": "we", "them": "they"}
+AS_OBJECT = {v: k for k, v in AS_SUBJECT.items()}
+MALE_NAMES, FEMALE_NAMES = {"john", "bob"}, {"mary", "alice"}   # as in rules.txt
+
+
+class NeedGender(ValueError):
+    """"parent", "child" and "sibling" need to know who is a boy or a girl."""
+
+
+def _np(text):
+    return _is_actor(text.split())
+
+
+def _owner(np):
+    """"john" -> "john's", "i" -> "my", "my sister" -> "my sister's"."""
+    return OWNER.get(np, np + "'s")
+
+
+def _bare(possessive):
+    """The opposite of _owner, or None."""
+    if possessive in OWNED:
+        return OWNED[possessive]
+    return possessive[:-2] if possessive.endswith("'s") else None
+
+
+def _is(np):
+    return f"{np} {'am' if np == 'i' else 'are' if np in ('you', 'we', 'they') else 'is'}"
+
+
+def _ask_is(a, b):
+    return f"{'am' if a == 'i' else 'are' if a in ('you', 'we', 'they') else 'is'} {a} {b}"
+
+
+def _gender(np, ask):
+    """0 for male, 1 for female, None if unknown."""
+    if ask is not None:
+        tree = actor(np.split())["tree"]
+        for index, noun in enumerate(("boy", "girl")):
+            if ask(TreeNode(noun, [tree]).fx("question")) is True:
+                return index
+    return 0 if np in MALE_NAMES else 1 if np in FEMALE_NAMES else None
+
+
+def _gendered(a, b, kind, ask):
+    """(a, word, b) for "a is b's parent/child/sibling"."""
+    sex = _gender(a, ask)
+    if sex is not None:
+        return a, GENDERED[kind][sex], b
+    if kind == "sibling" and _gender(b, ask) is not None:
+        return b, GENDERED[kind][_gender(b, ask)], a
+    raise NeedGender(f"i need to know if {a} is a boy or a girl")
+
+
+def _split_pair(text):
+    """"my sister lucy's" -> ("my sister", "lucy"): a person, then an owner."""
+    words = text.split()
+    for k in range(1, len(words)):
+        a, b = " ".join(words[:k]), words[k:]
+        last = _bare(b[-1])
+        if last is not None:
+            b = " ".join(b[:-1] + [last])
+            if _np(a) and _np(b):
+                return a, b
+    return None
+
+
+# -- phrase rewrites: each returns a plainer sentence, or None ---------------
+PASSIVE = {"killed": "killed", "loved": "loved", "hated": "hated",
+           "seen": "saw", "helped": "helped"}
+BASE_FORM = {"killed": "kill", "loved": "love", "hated": "hate",
+             "seen": "see", "helped": "help"}
+
+
+def _rewrite_of(text):
+    """"the father of alice" -> "alice's father", working from the right."""
+    words = text.split()
+    for i in range(len(words) - 2, 0, -1):
+        if words[i] != "of":
+            continue
+        noun = words[i - 1]
+        if not re.fullmatch(rf"{KIN}|parent|child|sibling|name|killer", noun):
+            continue
+        start = i - 2 if i >= 2 and words[i - 2] in ("the", "a", "an") else i - 1
+        # the longest actor that follows "of"
+        for end in range(len(words), i + 1, -1):
+            np = " ".join(AS_SUBJECT.get(w, w) if end == i + 2 else w for w in words[i + 1:end])
+            if _np(np):
+                return " ".join(words[:start] + [_owner(np), noun] + words[end:])
+    return None
+
+
+def _rewrite_passive(text):
+    verbs = "|".join(PASSIVE)
+    m = re.fullmatch(rf"who {BE} (.+?) (?:{verbs}) by", text) or re.fullmatch(
+        rf"by whom {BE} (.+?) (?:{verbs})", text)
+    if m and _np(m[1]):
+        verb = next(v for v in PASSIVE if v in text.split())
+        return f"who {PASSIVE[verb]} {AS_OBJECT.get(m[1], m[1])}"
+    m = re.fullmatch(rf"who (?:{BE}|got|has been) ({verbs}) by (.+)", text)
+    if m and _np(m[2]):
+        return f"who did {AS_SUBJECT.get(m[2], m[2])} {BASE_FORM[m[1]]}"
+    question = re.fullmatch(
+        rf"(?:{BE}|has|have|had|did)( not)? (.+?)(?: been| being| get)? ({verbs}) by (.+)", text)
+    statement = re.fullmatch(
+        rf"(.+?) (?:{BE}|got|gets|has been|have been|had been|is being|was being)"
+        rf"( not)? ({verbs}) by (.+)", text)
+    if question:
+        neg, patient, verb, agent = question.groups()
+    elif statement:
+        patient, neg, verb, agent = statement.groups()
+    else:
+        return None
+    agent = AS_SUBJECT.get(agent, agent)
+    if not (_np(patient) and _np(agent)):
+        return None
+    patient = AS_OBJECT.get(patient, patient)
+    if question:
+        return f"did {agent}{neg or ''} {BASE_FORM[verb]} {patient}"
+    if neg:
+        return f"{agent} did not {BASE_FORM[verb]} {patient}"
+    return f"{agent} {PASSIVE[verb]} {patient}"
+
+
+def _rewrite_killer(text):
+    m = re.fullmatch(rf"who {BE} (.+) killer", text)
+    if m:
+        victim = _bare(m[1])
+        if victim and _np(victim):
+            return f"who killed {AS_OBJECT.get(victim, victim)}"
+    m = re.fullmatch(rf"({BE} )?(.+?)(?(1)| {BE}) (?:the )?(\S.*) killer", text)
+    if m:
+        pair = (m[2], _bare(m[3].split()[-1]))
+        victim = " ".join(m[3].split()[:-1] + [pair[1]]) if pair[1] else None
+        if victim and _np(m[2]) and _np(victim):
+            victim = AS_OBJECT.get(victim, victim)
+            return f"did {m[2]} kill {victim}" if m[1] else f"{m[2]} killed {victim}"
+    return None
+
+
+def _rewrite_names(text):
+    m = re.fullmatch(r"what is (.+) name", text)
+    if m:
+        np = _bare(m[1].split()[-1])
+        np = " ".join(m[1].split()[:-1] + [np]) if np else None
+        if np and _np(np):
+            return f"who is {np}"
+    m = re.fullmatch(rf"(.+?) name {BE} (\S+)", text)
+    if m:
+        words = m[1].split()
+        last = _bare(words[-1])
+        if last and _np(" ".join(words[:-1] + [last])):
+            return f"{_is(' '.join(words[:-1] + [last]))} {m[2]}"
+    m = re.fullmatch(r"(.+ (?:is|am|are)) (?:called|named) (\S+)", text)
+    if m:
+        return f"{m[1]} {m[2]}"
+    return None
+
+
+def _rewrite_family(text, ask):
+    noun = rf"({KIN}|parent|child|sibling)"
+    m = re.fullmatch(rf"(?:(does|do) )?(.+?) (?(1)have|(?:has|have)) (?:a|an) {noun} (?:named|called) (\S+)", text)
+    if m and _np(m[2]) and _np(m[4]):
+        aux, np, rel, name = m.groups()
+        rest = f"{_owner(np)} {rel}"
+        return _ask_is(name, rest) if aux else f"{_is(name)} {rest}"
+    m = re.fullmatch(rf"(.+? {BE}(?: not)?) (?:one of (.+ {KIN})s|{noun} to (.+))", text)
+    if m:
+        if m[2]:
+            return f"{m[1]} {m[2]}"
+        if _np(m[4]):
+            return f"{m[1]} {_owner(AS_SUBJECT.get(m[4], m[4]))} {m[3]}"
+    # siblings
+    m = re.fullmatch(r"(are )?(.+?) and (.+?)(?(1)| are)( not)? siblings", text)
+    if m and _np(m[2]) and _np(AS_SUBJECT.get(m[3], m[3])):
+        a, word, b = _gendered(m[2], AS_SUBJECT.get(m[3], m[3]), "sibling", ask)
+        if m[1]:
+            return _ask_is(a, f"{'not ' if m[4] else ''}{_owner(b)} {word}")
+        return f"{_is(a)} {'not ' if m[4] else ''}{_owner(b)} {word}"
+    # "a is b's parent / child / sibling", as a statement or a question
+    m = re.fullmatch(r"(.+) (parent|child|sibling)", text)
+    if m:
+        body, kind = m[1].split(), m[2]
+        question = body[0] in ("is", "am", "are")
+        if question:
+            body = body[1:]
+        negated = "not" in body
+        body = [w for w in body if w != "not"]
+        if not question:
+            body = [w for w in body if w not in ("is", "am", "are")]
+        pair = _split_pair(" ".join(body))
+        if pair:
+            a, word, b = _gendered(*pair, kind, ask)
+            rest = f"{'not ' if negated else ''}{_owner(b)} {word}"
+            return _ask_is(a, rest) if question else f"{_is(a)} {rest}"
+    return None
+
+
+def _rewrite_passive_attitude(text):
+    """"bob is thought by john to be dead" / "john thinks bob to be dead"."""
+    verbs = {"thought": "thinks", "known": "knows", "said": "says"}
+    m = re.fullmatch(rf"(.+?) {BE} (thought|known|said) by (.+?) to be (.+)", text)
+    if m:
+        x, verb, holder, pred = m.groups()
+    else:
+        m = re.fullmatch(rf"(.+?) {BE} (thought|known|said) to be (.+) by (.+)", text)
+        if m:
+            x, verb, pred, holder = m.groups()
+    if m:
+        holder = AS_SUBJECT.get(holder, holder)
+        if _np(x) and _np(holder):
+            form = verbs[verb]
+            if holder in ("i", "you", "we", "they"):
+                form = form[:-1]
+            return f"{holder} {form} that {_is(x)} {pred}"
+    m = re.fullmatch(rf"it {BE} (thought|known|said) by (.+?) that (.+)", text)
+    if m and _np(AS_SUBJECT.get(m[2], m[2])):
+        holder = AS_SUBJECT.get(m[2], m[2])
+        form = verbs[m[1]]
+        return f"{holder} {form[:-1] if holder in OWNER and holder not in ('he', 'she') else form} that {m[3]}"
+    m = re.fullmatch(r"(.+? (?:thinks?|knows?|thought|knew)) (.+?) to be (.+)", text)
+    if m and _np(m[2]):
+        return f"{m[1]} that {_is(AS_SUBJECT.get(m[2], m[2]))} {m[3]}"
+    m = re.fullmatch(r"in (.+) (?:opinion|view) (.+)", text) or re.fullmatch(
+        r"(.+) (?:opinion|view|belief) is that (.+)", text)
+    if m:
+        words = m[1].split()
+        last = _bare(words[-1])
+        holder = " ".join(words[:-1] + [last]) if last else None
+        if holder and _np(holder):
+            verb = "think" if holder in ("i", "you", "we", "they") else "thinks"
+            return f"{holder} {verb} that {m[2]}"
+    return None
+
+
+# -- questions --------------------------------------------------------------
+def _negate(tree):
+    return tree.children[0] if tree.name == "not" else TreeNode("not", [tree])
+
+
+def as_question(tree):
+    """A parsed statement (or question) as a yes/no question."""
+    negated = False
+    while tree.name == "not":
+        negated, tree = not negated, tree.children[0]
+    if tree.name in ("who", "query"):
+        return None
+    if tree.name != "question":
+        if not tree.children:
+            return None
+        tree = tree.fx("question")
+    return TreeNode("not", [tree]) if negated else tree
+
+
+# phrase -> (judgement, True if the phrase means the opposite)
+SAID = {"lying": ("lying", False), "fibbing": ("lying", False),
+        "being dishonest": ("lying", False), "telling lies": ("lying", False),
+        "telling a lie": ("lying", False), "telling the truth": ("lying", True),
+        "being truthful": ("lying", True), "being honest": ("lying", True),
+        "wrong": ("mistaken", False), "incorrect": ("mistaken", False),
+        "mistaken": ("mistaken", False), "deluded": ("mistaken", False),
+        "right": ("mistaken", True), "correct": ("mistaken", True)}
+DID = {"lie": ("lying", False), "lied": ("lying", False),
+       "tell a lie": ("lying", False), "tell lies": ("lying", False),
+       "tell the truth": ("lying", True), "make a mistake": ("mistaken", False)}
+
+
+def _judgement(text, clause=False):
+    """clause: text follows "if" or "is it true that", so "john is lying" asks.
+    On its own that word order is a statement, and it is left unread."""
+    said = "|".join(SAID)
+    m = re.fullmatch(rf"who (?:{BE}( not)? ({said})|(lied))", text)
+    if m:
+        name, opposite = ("lying", False) if m[3] else SAID[m[2]]
+        if opposite == bool(m[1]):                     # "who is right" is not supported
+            return TreeNode("query", [TreeNode(name, [TreeNode("who")])])
+        return None
+    m = re.fullmatch(rf"what (?:{BE} (.+?) (lying|wrong|incorrect|mistaken|deluded) about"
+                     r"|did (.+?) (lie about|get wrong))", text)
+    if m:
+        holder = m[1] or m[3]
+        name = "lying" if m[2] == "lying" or m[4] == "lie about" else "mistaken"
+        if _np(holder):
+            who = actor(holder.split())["tree"]
+            return normalize_synonyms(TreeNode("query", [TreeNode(name, [who, TreeNode("what")])]))
+        return None
+    m = (re.fullmatch(rf"{BE}( not)? (.+?) ({said})", text)
+         or re.fullmatch(rf"(?:do|does|did)( not)? (.+?) ({'|'.join(DID)})", text))
+    if m:
+        neg, holder, phrase = m.groups()
+    elif clause:
+        m = (re.fullmatch(rf"(.+?) {BE}( not)? ({said})", text)
+             or re.fullmatch(rf"(.+?)(?: did( not)?)? ({'|'.join(DID)})", text))
+        if not m:
+            return None
+        holder, neg, phrase = m.groups()
+    else:
+        return None
+    if not _np(holder):
+        return None
+    name, opposite = SAID.get(phrase) or DID[phrase]
+    tree = normalize_synonyms(TreeNode(name, [actor(holder.split())["tree"]])).fx("question")
+    return TreeNode("not", [tree]) if bool(neg) != opposite else tree
+
+
+def _about(holder, root, topic):
+    """query(think(john, what)), optionally keeping only answers about a topic."""
+    if not _np(holder):
+        return None
+    tree = TreeNode("query", [TreeNode(root, [actor(holder.split())["tree"], TreeNode("what")])])
+    tree = normalize_synonyms(tree)
+    if topic:
+        topic = AS_SUBJECT.get(topic, topic)
+        if not _np(topic):
+            return None
+        tree.topic = topic     # only used to filter the answers shown
+    return tree
+
+
+def _attitude_query(text):
+    roots = {"think": "think", "thinks": "think", "thought": "think",
+             "know": "know", "knows": "know", "knew": "know",
+             "say": "say", "says": "say", "said": "say"}
+    forms = "|".join(roots)
+    m = re.fullmatch(rf"what (?:do|does|did) (.+?) ({forms})(?: (?:about|of|on) (.+))?", text)
+    if m:
+        return _about(m[1], roots[m[2]], m[3])
+    # the word order after "tell me": "what john thinks about mary"
+    m = re.fullmatch(rf"what (.+?) ({forms})(?: (?:about|of|on) (.+))?", text)
+    if m and m[1].split()[0] not in DO_AUX:
+        return _about(m[1], roots[m[2]], m[3])
+    m = re.fullmatch(r"what is (.+?) (?:opinion|view|belief)(?: (?:about|of|on) (.+))?", text)
+    if m:
+        words = m[1].split()
+        last = _bare(words[-1])
+        if last:
+            return _about(" ".join(words[:-1] + [last]), "think", m[2])
+    return None
+
+
+def _attitude(words):
+    """"john thinks [that] ...", "does john believe ...", "john never said ..."."""
+    roots = {"think": "think", "thinks": "think", "thought": "think",
+             "know": "know", "knows": "know", "knew": "know",
+             "say": "say", "says": "say", "said": "say"}
+    i = next((k for k, w in enumerate(words) if w in roots), 0)
+    if i == 0:
+        return None
+    holder, rest = words[:i], words[i + 1:]
+    question = holder[0] in DO_AUX
+    if question:
+        holder = holder[1:]
+    negated = "not" in holder
+    holder = [w for w in holder if w != "not"]
+    helper = bool(holder) and holder[-1] in DO_AUX
+    if helper:
+        holder = holder[:-1]
+    if rest[:1] == ["that"]:
+        rest = rest[1:]
+    elif rest[:1] in (["to"], ["about"], ["by"]):
+        return None
+    if not _is_actor(holder) or actor(holder)["form"] == "object":
+        return None
+    if not (question or negated or helper) and not combine_features(
+            [holder, [words[i]]], ["actor", "verb"])["valid"]:
+        return None
+    if not rest or _is_actor(rest):
+        return None
+    inner = code(" ".join(rest))
+    if inner is None or not inner.children or inner.name in ("question", "who", "query"):
+        return None
+    tree = TreeNode(roots[words[i]], [normalize_synonyms(actor(holder)["tree"]), inner])
+    if question:
+        tree = tree.fx("question")
+    return TreeNode("not", [tree]) if negated else tree
+
+
+# "tell me who ...", "do you know if ..."
+ASKING = (r"(?:(?:can|could|will|would) you )?tell me|do you know|i wonder|"
+          r"i (?:want|would like|wants) to know|(?:can|could) you say")
+
+
+def code(sentence, ask=None):
+    """Sentence -> TreeNode, or None.
+
+    ask: optional function that answers a yes/no tree (Table.question), used to
+    tell whether a parent, child or sibling is male or female.
+    """
+    text = normalize(sentence)
+    if not text:
+        return None
+
+    m = re.fullmatch(rf"(?:{ASKING}) ((?:who|what|if|whether|about|is it) .+)", text)
+    if m:
+        text = m[1]
+        if text.startswith("about "):
+            text = "who is " + text[6:]
+        embedded = re.fullmatch(rf"who (?!{BE}\b)(.+) ({BE})", text)
+        if embedded and (_np(embedded[1]) or embedded[1].endswith(" killer")):                      # "who mary is"
+            text = f"who {embedded[2]} {embedded[1]}"
+    m = re.fullmatch(r"(?:if|whether) (.+?)(?: or not)?", text)
+    if m:
+        inner = _judgement(m[1], clause=True) or code(m[1], ask)
+        return None if inner is None else as_question(inner)
+    m = re.fullmatch(r"(?:is it|it is)( not)? (true|false|the case) that (.+)", text)
+    if m:
+        asking = text.startswith("is it")
+        inner = (_judgement(m[3], clause=True) if asking else None) or code(m[3], ask)
+        if inner is None or not inner.children:
+            return None
+        if bool(m[1]) != (m[2] == "false"):
+            inner = _negate(inner)
+        return as_question(inner) if asking else inner
+    if text.endswith(" or not"):
+        text = text[:-7]
+    m = re.fullmatch(r"(?:is|am|are|was)( not)? (.+?) (aware|sure|certain|convinced) that (.+)", text)
+    if m:
+        verb = "know" if m[3] == "aware" else "think"
+        text = f"does{m[1] or ''} {m[2]} {verb} that {m[4]}"
+
+    tree = _attitude_query(text) or _judgement(text)
+    if tree is not None:
+        return tree
+
+    for rewrite in (_rewrite_of, _rewrite_passive_attitude):
+        plainer = rewrite(text)
+        if plainer is not None and plainer != text:
+            return code(plainer, ask)
+    tree = _attitude(text.split())
+    if tree is not None:
+        return tree
+    for rewrite in (_rewrite_names, _rewrite_passive, _rewrite_killer):
+        plainer = rewrite(text)
+        if plainer is not None and plainer != text:
+            return code(plainer, ask)
+    plainer = _rewrite_family(text, ask)
+    if plainer is not None and plainer != text:
+        return code(plainer, ask)
+
+    words = text.split()
+    if words[0] in DO_AUX and words[-1] in ("die", "died") and _is_actor(words[1:-1]):
+        return actor(words[1:-1])["tree"].fx("die").fx("question")
+    return parse_core(text)
+
+
+# -- answering (shared by ai.answer and the chatbot) ------------------------
+def yes_no(table, eq):
+    """Table.question, with "not" applied to the answer.  The engine cannot
+    negate a lying / mistaken judgement itself, so it is done here."""
+    negated = False
+    while eq.name == "not":
+        negated, eq = not negated, eq.children[0]
+    value = table.question(eq)
+    return value if value is None or not negated else not value
+
+
+def is_question(eq):
+    while eq.name == "not":
+        eq = eq.children[0]
+    return eq.name in ("question", "who", "query")
+
+
+def keep_topic(eq, found):
+    """For "what does john think about mary": drop answers without mary."""
+    topic = getattr(eq, "topic", None)
+    if topic is None or not found:
+        return found
+    wanted = {"i": {"you", "your"}, "you": {"i", "me", "my"}}.get(
+        topic, {topic, topic + "'s"})
+    if " " in topic:
+        return [s for s in found if topic in s.split(" that ", 1)[-1]]
+    return [s for s in found if wanted & set(s.split(" that ", 1)[-1].split())]

@@ -206,6 +206,223 @@ john is not a boy
 
 is john a girl => False
 is john a boy => True
+
+
+mary was killed by john
+
+did john kill mary => True
+was mary killed by john => True
+who was mary killed by => john
+by whom was mary killed => john
+who was killed by john => mary
+who is mary's killer => john
+is mary dead => True
+
+
+bob got murdered by me
+mary was not killed by john
+lucy is loved by alice
+emma's murdered by bob
+
+who killed bob => you
+did john kill mary => False
+was mary killed by john => False
+does alice love lucy => True
+is lucy loved by alice => True
+did bob kill emma => True
+
+
+bob is thought by john to be dead
+mary is believed to be alive by bob
+
+does john think that bob is dead => True
+does bob think that mary is alive => True
+is bob dead => None
+
+
+john believes mary to be dead
+in bob's opinion mary is alive
+
+does john think that mary is dead => True
+does bob think mary is alive => True
+
+
+the father of alice is john
+mary is the mother of alice
+
+is john alice's father => True
+who is the father of alice => has: john
+who is the mother of alice => has: mary
+what is the name of alice's father => has: john
+
+
+alice has a sister named lucy
+lucy is one of my sisters
+my name is john
+my dad's name is bob
+
+is lucy alice's sister => True
+does alice have a sister named lucy => True
+is lucy my sister => True
+am i john => True
+is bob my father => True
+
+
+john and alice are siblings
+
+is john alice's brother => True
+is alice john's sister => True
+are john and alice siblings => True
+is alice a sibling of john => True
+
+
+john is alice's parent
+bob is a child of mary
+lucy and john are siblings
+
+is john alice's father => True
+is bob mary's son => True
+is john lucy's brother => True
+
+
+emma is a girl
+emma is lucy's parent
+
+is emma lucy's mother => True
+
+
+john's mom is mary
+bob's daddy is john
+alice is a lady
+bob is a guy
+
+is mary john's mother => True
+is john bob's father => True
+is alice a girl => True
+is bob a boy => True
+is bob male => True
+
+
+john murdered mary
+bob passed away
+
+who slew mary => john
+did john murder mary => True
+is mary deceased => True
+did bob die => True
+is bob still living => False
+
+
+john doesn't kill mary
+bob never killed alice
+lucy isn't dead at all
+emma is no longer alive
+john is no girl
+
+did john kill mary => False
+did bob kill alice => False
+is lucy dead => False
+is emma dead => True
+isn't emma alive => True
+is john a girl => False
+
+
+i wanna die
+john would like to kill bob
+
+what do i want => you want to be dead
+what does john want => has: john wants bob to be dead
+
+
+john believes mary is dead
+bob reckons that john is alive
+alice is sure that lucy is alive
+
+does john think mary is dead => True
+does john believe that mary is dead => True
+does bob suppose john is alive => True
+is alice convinced that lucy is alive => True
+what is alice's opinion on lucy => alice thinks that lucy is alive
+
+
+john thinks that mary is dead
+john thinks that bob is alive
+
+what does john believe about mary => john thinks that mary is dead
+what is john's opinion of bob => john thinks that bob is alive
+tell me what john thinks about mary => john thinks that mary is dead
+
+
+john realizes mary is dead
+
+is mary dead => True
+is john aware that mary is dead => True
+
+
+mary is alive
+
+is it true that mary is alive => True
+is it false that mary is alive => False
+is it not true that mary is alive => False
+tell me if mary is alive => True
+do you know whether mary is alive or not => True
+can you tell me is it the case that mary is dead => False
+
+
+it is not true that john killed mary
+it is true that bob is dead
+
+did john kill mary => False
+is bob dead => True
+
+
+john killed mary
+
+tell me who killed mary => john
+could you tell me who killed mary please => john
+do you know who mary's killer is => john
+tell me who mary's killer is => john
+i want to know who is dead => mary
+
+
+alice is my sister
+
+tell me who alice is => has: your sister
+tell me about alice => has: your sister
+
+
+john thinks that mary is dead
+john claims mary is alive
+
+is john telling the truth => False
+is john being honest => False
+is john fibbing => True
+did john tell a lie => True
+did john tell the truth => False
+tell me if john is lying => True
+is it true that john is telling the truth => False
+who is not telling the truth => john
+what did john claim => john says that mary is alive
+what did john lie about => mary is alive
+what did john say about mary => john says that mary is alive
+has john claimed that mary is alive => True
+
+
+mary is dead
+john insists that mary is alive
+
+did john claim that mary is alive => True
+is john telling the truth => None
+
+
+mary is dead
+john thinks that mary is alive
+
+is john right => False
+is john not telling the truth => None
+is john incorrect => True
+did john make a mistake => True
+what did john get wrong => mary is alive
 """
 
 

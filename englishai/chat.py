@@ -5,7 +5,8 @@ import traceback
 
 from .ai import describe_who
 from .base import TreeNode
-from .code import code, say_fact
+from .code import (NeedGender, code, is_question, keep_topic, say_fact,
+                   yes_no)
 from .infer import Table, swap_pronouns
 
 HELP = """Tell me things, or ask me things.
@@ -13,19 +14,17 @@ HELP = """Tell me things, or ask me things.
                john thinks that mary is alive / john says that mary is alive
   questions:   who am i / is mary dead / who killed mary / what does john know
                is john lying / what is john wrong about
+  other ways:  mary was killed by john / the father of alice is john
+               alice has a sister named lucy / john and alice are siblings
+               is it true that mary is alive / tell me who killed john
+               is john telling the truth / what did bob claim
   commands:    help, memory, undo, reset, bye
 In what you type, "i" means you and "you" means me."""
 
-SHORT_FORMS = {"i'm": "i am", "you're": "you are", "isn't": "is not",
-               "aren't": "are not", "don't": "do not", "doesn't": "does not",
-               "didn't": "did not", "who's": "who is", "what's": "what is"}
-
-
 def tidy(text):
-    """Lower case, no punctuation, short forms written out."""
+    """Lower case, no punctuation.  code() handles short forms and synonyms."""
     text = text.lower().replace("\u2019", "'")
-    text = re.sub(r"[.?!,;:]+", " ", text)
-    return " ".join(SHORT_FORMS.get(word, word) for word in text.split())
+    return " ".join(re.sub(r"[.?!,;:]+", " ", text).split())
 
 
 class ChatBot:
@@ -56,13 +55,16 @@ class ChatBot:
         if line == "memory":
             return self.memory()
         try:
-            eq = code(line)
+            eq = code(line, ask=self.table.question)
+        except NeedGender as e:
+            whom = str(e).split(" if ")[1].split(" is a boy")[0]
+            whom = {"i": "you are", "you": "i am"}.get(whom, whom + " is")
+            return f"first tell me whether {whom} a boy or a girl."
         except Exception:
             return "i do not understand that. i may not know one of those words."
         if eq is None:
             return "i do not understand that."
-        if eq.name in ("who", "query", "question") or (
-                eq.name == "not" and eq.children[0].name == "question"):
+        if is_question(eq):
             return self.answer_question(eq)
         return self.learn(line, eq)
 
@@ -75,9 +77,6 @@ class ChatBot:
         return "okay."
 
     def answer_question(self, eq):
-        # "is john not a boy" arrives as not(question(...))
-        if eq.name == "not":
-            eq = TreeNode("not", [eq.children[0].children[0]]).fx("question")
         if eq.name == "who":
             found = self.table.ask(eq)
             if found is None:
@@ -85,8 +84,9 @@ class ChatBot:
             return describe_who(self.table, eq.children[0], found)
         if eq.name == "query":
             found = self.table.ask(eq)
+            found = keep_topic(eq, found)
             return ", ".join(found) if found else "nothing that i know of."
-        value = self.table.question(eq)
+        value = yes_no(self.table, eq)
         return {True: "yes.", False: "no."}.get(value, "i do not know.")
 
     def memory(self):
