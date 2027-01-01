@@ -2,6 +2,7 @@ from .code import *
 from .infer import *
 from .code import _be
 from . import sentences
+from .reasoning import learn_into
 
 
 def _join(items):
@@ -54,7 +55,7 @@ def answer(text, return_table=False):
         t = Table()
         lines = []
         for item in context:
-            reason = sentences.tell(t, item)
+            reason = learn_into(t, item)       # facts and rules
             if reason:
                 lines.append(f"rejected: {item} ({reason})")
         for item in question:
@@ -72,7 +73,8 @@ def answer(text, return_table=False):
                 elif eq.name == "who":
                     lines.append(describe_who(t, eq.children[0], found))
                 else:
-                    lines.append(", ".join(keep_topic(eq, found)))
+                    found = keep_topic(eq, found)
+                    lines.append(", ".join(found) if found else "nothing that i know of")
             else:
                 lines.append(str(yes_no(t, eq)))
         return "\n".join(lines), t

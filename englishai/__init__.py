@@ -9,4 +9,4 @@ from .rulelang import parse_rule, paraphrase
 from .chat import chatbot, ChatBot
 from .testing import test
 
-__version__ = "13.0"
+__version__ = "13.1"

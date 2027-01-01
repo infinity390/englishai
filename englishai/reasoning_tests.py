@@ -145,8 +145,26 @@ CHATTY = [("john is rich", "has: "), ("mary is tall", "has: "),
           ("forget that mary is tall", "forgotten: mary is tall"), ("is john rich", "yes.")]
 
 
+# answer() takes rules too, not only the chatbot
+WIFE_STORY = """i am john
+your wife's name is mary
+i killed your wife
+i killed you
+every boy who killed a boy is happy
+{extra}
+who is dead
+who is happy"""
+
+
 def run():
+    from .ai import answer
     failures, total = [], 0
+    for extra, want in (("", "mary, i\nnothing that i know of"),
+                        ("you are a boy\n", "mary, i\nyou")):
+        total += 1
+        got = answer(WIFE_STORY.format(extra=extra))
+        if got != want:
+            failures.append(f"answer() with a rule: expected {want!r}, got {got!r}")
     for case in CASES + [CHATTY]:
         bot = ChatBot(chatty=case is CHATTY)
         for said, want in case:
