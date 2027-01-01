@@ -15,6 +15,7 @@ from .reasoning import (conflict, is_rule, learn_into, needed_for, sentences_of,
 from .code import RESERVED, VERB_VOCAB
 from .base import NAMES
 from .rulelang import Parser, Unsupported, paraphrase, parse_rule
+from . import rulebuilder
 
 HELP = """Tell me things, or ask me things.
   statements:  i am john / mary is my mother / john kills mary
@@ -46,6 +47,12 @@ HELP = """Tell me things, or ask me things.
                anyone who has a rich friend is lucky
                every girl who has a husband is happy
                if someone has killed a rich man then they are sad
+  logic:       if someone is rich and (tall or strong) then they are happy
+               if someone is at least 2 of (rich, tall, kind) then they are lucky
+               if someone has at least two friends then they are popular
+  new words:   define successful as rich and (famous or popular)
+  builder:     new rule  (then one condition per line)
+  managing:    rules / check rule 1 for john / delete rule 1
   goals:       what would make john happy
   searching:   who is a girl and has a husband / is anyone happy
   commands:    help, memory, undo, forget that ..., reset, bye
@@ -93,6 +100,7 @@ class ChatBot:
         self.asked = None    # the last yes-no question, for "why"
         self.unsure = None   # (new name, statement) waiting for a yes
         self.recent = []     # names last talked about, for "he" and "she"
+        self.draft = None    # a rule being built line by line
 
     def reply(self, text):
         line = tidy(text)
@@ -108,6 +116,9 @@ class ChatBot:
                 return self.learn(statement)
             if line in ("no", "n"):
                 return "all right, i will leave that."
+        built = rulebuilder.handle(self, text, line)
+        if built is not None:
+            return built
         if SMALL_TALK.get(line):
             return SMALL_TALK[line]
         if WHY.fullmatch(line):

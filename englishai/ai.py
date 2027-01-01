@@ -23,6 +23,15 @@ def describe_who(table, target, found):
             return f"i do not know who {subject} is"
         return f"i know nothing more about {'me' if subject == 'i' else subject}"
     verb = _be(asked)
+    if asked.children:
+        # "john's wife is mary", not "mary and tom's mother": skip a second name for her
+        def same(name, other):
+            if not other.endswith(("'s mother", "'s father")):
+                return False
+            eq = _parse(f"is {name} {other}", table)
+            return isinstance(eq, TreeNode) and table.ask(eq) is True
+        known = [x for x in others if " " not in x]
+        others = [x for x in others if not any(same(n, x) for n in known)]
     # several descriptions can fit one person, so count distinct names
     names = [x for x in others if " " not in x]
     if asked.name in table.relations and len(names) > 1:

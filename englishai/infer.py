@@ -14,7 +14,7 @@ CREATE_ALL = 2    # may also create new named entities (statements, questions)
 CREATE_PHANTOM = 3  # statements only: "my sister's father" invents a sister if none is known
 
 VARS = ("x", "y", "z", "w")   # rule variables; each ranges over entities
-ALL_VARS = VARS + tuple(f"k{i}" for i in range(1, 9))   # every variable name rules may use
+ALL_VARS = VARS + tuple(f"k{i}" for i in range(1, 21))   # every variable name rules may use
 NE = "!="         # rel key: ids an entity is known to differ from (hard fact)
 SOFT = "~="       # rel key: ids assumed different because of their names (default)
 

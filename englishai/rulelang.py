@@ -8,10 +8,12 @@ A clause is  subject + predicate.  "someone" as a subject is always the same
 person (x); "somebody" as an object is a further person; "someone else" is a
 different one; "the girl", "they", "she", "the other" point back.
 """
+import itertools
 import re
 
 from .base import NAMES, TreeNode
-from .code import ADJECTIVE_OF, VALID_NOUNS, code
+from .code import (ADJECTIVE_OF, CUSTOM_WORDS, RESERVED, VALID_NOUNS, VERB_VOCAB,
+                   code)
 from .sentences import KINDS, KIND_PLURALS, PLURAL, _clean
 
 
@@ -46,7 +48,9 @@ RELATIONS = {w for w in KINDS if len(KINDS[w]) == 1}
 COMPARE = re.compile(r"(\w+er than|north of|south of|east of|west of|senior to|junior to|above|below)\b")
 ANYBODY = {"someone", "somebody", "anyone", "anybody", "everyone", "everybody"}
 PRONOUNS = {"they", "he", "she", "them", "him", "her"}
-VARIABLES = ("x", "y", "z", "w", "k1", "k2", "k3", "k4")
+VARIABLES = ("x", "y", "z", "w") + tuple(f"k{i}" for i in range(1, 21))
+NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "1": 1, "2": 2, "3": 3, "4": 4}
+MAX_WAYS = 20            # how many alternatives one condition may expand into
 
 
 def _node(name, *children):
@@ -275,7 +279,15 @@ class Parser:
         if i < len(w) and w[i] == "no":
             raise Unsupported("i cannot test for having no one: not hearing of a person "
                               "does not mean there is none")
-        if i < len(w) and w[i] in ("a", "an", "some", "another", "any"):
+        if " ".join(w[i:i + 2]) == "at most" or " ".join(w[i:i + 1]) == "exactly":
+            raise Unsupported("i can only count \"at least\": there may be people you have "
+                              "not told me about")
+        if " ".join(w[i:i + 2]) == "at least":
+            i += 2
+        count = 1
+        if i < len(w) and w[i] in NUMBERS:
+            count, i = NUMBERS[w[i]], i + 1
+        elif i < len(w) and w[i] in ("a", "an", "some", "another", "any"):
             i += 1
         adjectives = []
         while i < len(w) and w[i] in ADJ:
@@ -285,13 +297,18 @@ class Parser:
         rel = word if word in RELATIONS else PLURAL.get(word)
         if rel not in RELATIONS:
             raise Unsupported(f"i cannot read \"has {word}\" in that rule")
-        var = self.new()
-        atoms = [_node("equal", _node(var), _node(rel, _node(s)))]
-        atoms += [_node(a, _node(var)) for a in adjectives]
-        _, i = self._who(w, i + 1, var)
+        people, atoms = [], []
+        for _ in range(count):
+            var = self.new()
+            self.distinct += [(other, var) for other in people]     # two means two people
+            people.append(var)
+            atoms.append(_node("equal", _node(var), _node(rel, _node(s))))
+            atoms += [_node(a, _node(var)) for a in adjectives]
+            _, end = self._who(w, i + 1, var)            # "... friends who are rich"
+        i = end
         if i < len(w) and w[i] == "named":
             name, i = self.np(w, i + 1)
-            atoms.append(_node("equal", _node(var), name))
+            atoms.append(_node("equal", _node(people[-1]), name))
         return atoms, i
 
     def being(self, w, i, s):
@@ -414,6 +431,8 @@ def split_rule(sentence):
     """-> list of possible (parts-in-reading-order, condition index), or None."""
     if sentence.strip().endswith("?"):
         return None
+    if re.match(r"\s*define \w+ as ", sentence.lower()):
+        return [((sentence, None), None)]
     text = " ".join(re.sub(r"[.!]+", " ", sentence.lower().replace("\u2019", "'")).split())
     if re.match(r"(?:forget|tell|do|does|is|are|am|did|can|could|what|who|why|how|suppose|"
                 r"i wonder|i do not know)\b", text):
@@ -521,6 +540,87 @@ def _options(words):
     return options
 
 
+def expand_logic(text):
+    """Brackets and "at least 2 of (a, b, c)" -> the plain alternatives."""
+    def choose(m):
+        n = NUMBERS.get(m[1])
+        items = [i.strip() for i in m[2].split(",") if i.strip()]
+        if n is None or n > len(items):
+            raise Unsupported(f"i cannot take at least {m[1]} of {len(items)} things")
+        ways = [" and ".join(c) for c in itertools.combinations(items, n)]
+        return "(" + " or ".join(ways) + ")"
+
+    text = re.sub(r"\bat least (\w+) of \(([^()]*)\)", choose, text)
+    done, todo = [], [text]
+    while todo:
+        t = todo.pop(0)
+        m = re.search(r"\(([^()]*)\)", t)        # an innermost bracket
+        if not m:
+            if "(" in t or ")" in t:
+                raise Unsupported("the brackets in that rule do not match")
+            done.append(" ".join(t.split()))
+            continue
+        todo += [t[:m.start()] + o + t[m.end():] for o in re.split(r"\bor\b", m[1])]
+        if len(todo) + len(done) > MAX_WAYS:
+            raise Unsupported("that condition has too many alternatives; split it into rules")
+    return done
+
+
+def usable_word(word):
+    """Can this become a new describing word?"""
+    if word in CUSTOM_WORDS:
+        return True
+    return (word.isalpha() and len(word) > 2 and word not in RESERVED | NAMES | VERB_VOCAB
+            and word not in NOUNS and word not in PLURALS and word not in RELATIONS
+            and word not in ADJ)
+
+
+def _add_word(word):
+    CUSTOM_WORDS.add(word)
+    ADJECTIVE_OF[word] = word
+    ADJ[word] = word
+    RESERVED.add(word)
+
+
+def _drop_word(word):
+    CUSTOM_WORDS.discard(word)
+    ADJECTIVE_OF.pop(word, None)
+    ADJ.pop(word, None)
+    RESERVED.discard(word)
+
+
+def with_subject(option):
+    """"rich and famous" / "has a friend" -> the same, said about "someone"."""
+    words = option.split()
+    first = words[0] if words else ""
+    if first in ADJ or (first in ("a", "an") and not Parser()._starts_clause(words, 0)):
+        return "someone is " + option
+    if first in COPULA | HAS | set(VERBS) | set(ATTITUDES) | {"does", "did", "not", "never"}:
+        return "someone " + option
+    return option
+
+
+DEFINE = re.compile(r"define (\w+) as (.+)")
+
+
+def _define(m):
+    word, body = m[1], re.sub(r"^(?:(?:someone|anyone) (?:who )?|being )", "", m[2])
+    if not usable_word(word):
+        raise Unsupported(f"i cannot use \"{word}\" as a new word: it already means something")
+    if word in re.findall(r"\w+", body):
+        raise Unsupported(f"\"{word}\" cannot be defined by itself")
+    options = list(dict.fromkeys(with_subject(o.strip()) for way in expand_logic(body)
+                                 for o in re.split(r"\bor\b", way)))
+    new = word not in CUSTOM_WORDS
+    _add_word(word)
+    try:
+        return parse_rule(f"if {' or '.join(options)} then they are {word}")
+    except Unsupported:
+        if new:
+            _drop_word(word)
+        raise
+
+
 def _read(parts, cond_index):
     parser = Parser()
     if cond_index is None:
@@ -546,7 +646,8 @@ def _read(parts, cond_index):
                 conclusions = parser.clauses(words)
                 continue
             about = None
-            for option in _options(words):
+            found = [tuple(o) for way in expand_logic(part) for o in _options(_words(way))]
+            for option in map(list, dict.fromkeys(found)):   # each way once
                 if option and (option[0] in ADJ or option[0] in COPULA | HAS or (
                         option[0] in ("a", "an") and about
                         and not parser._starts_clause(option, 0))):
@@ -573,6 +674,9 @@ def _read(parts, cond_index):
 
 def parse_rule(sentence):
     """-> (alternatives, conclusions, distinct pairs).  Raises Unsupported."""
+    m = DEFINE.fullmatch(" ".join(sentence.lower().replace("\u2019", "'").split()).rstrip(" .!"))
+    if m:
+        return _define(m)
     options = split_rule(sentence)
     if re.search(r"\bunless\b", sentence.lower()):
         raise Unsupported("i cannot use \"unless\"; say what must be true or not true")

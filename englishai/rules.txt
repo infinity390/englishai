@@ -279,6 +279,14 @@ IF x is y's spouse
    TRUE
     ASSERT x is y's wife
 
+# a child's father and mother are taken to be husband and wife
+IF x is z's father
+ TRUE
+  IF y is z's mother
+   TRUE
+    ASSERT x is y's husband
+    ASSERT y is x's wife
+
 IF x marries y
  TRUE
   ASSERT x is y's spouse

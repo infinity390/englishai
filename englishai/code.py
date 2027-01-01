@@ -156,6 +156,9 @@ def has_branch(node, name):
     return False
 
 
+CUSTOM_WORDS = set()      # describing words the user has defined
+
+
 def parse_adjective(words):
     if not words:
         raise ValueError("Invalid adjective: <empty>")
@@ -172,6 +175,8 @@ def parse_adjective(words):
         "dead": "die"
     }
     w = word.lower()
+    if w in CUSTOM_WORDS and len(words) == 1:
+        return w
     if w not in vocabulary.keys() or len(words) != 1:
         raise ValueError(
             f"Invalid adjective: {word}"
@@ -1239,6 +1244,7 @@ def _aint(match):
 
 PHRASES = [
     (r"^(?:is|are|am|was) (.+) married to (.+)$", r"did \1 marry \2"),
+    (r"^(?:is|are|am|was) (\w+) and (\w+) married$", r"is \1 \2's spouse"),
     (r"\b(got|is|are|am) married to\b", "married"),
     (r"\b(\S+) ain'?t\b", _aint),
     (r"\b(\S+)'s (?=(dead|alive|a|an|not|lying|wrong|right|mistaken|male|female)\b)", r"\1 is "),
