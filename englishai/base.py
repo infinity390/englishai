@@ -45,7 +45,7 @@ class TreeNode:
     def __hash__(self):
         return hash(str_form(self))
     def __eq__(self, other):
-        return isinstance(other, TreeNode) and str_form(self) == str_form(other)
+        return isinstance(other, TreeNode) and same(self, other)
 def gender(eq):
     male = ["father", "son", "bob", "brother", "john", "he", "grandfather", "grandson",
             "uncle", "nephew", "husband"]
@@ -61,8 +61,12 @@ def gender(eq):
     elif name in female:
         return "female"
     return "unknown"
+def same(a, b):
+    """Structural equality, without building strings."""
+    return (a.name == b.name and len(a.children) == len(b.children)
+            and all(map(same, a.children, b.children)))
 def replace(equation, find, r):
-  if str_form(equation) == str_form(find):
+  if same(equation, find):
     return r
   col = TreeNode(equation.name, [])
   for child in equation.children:

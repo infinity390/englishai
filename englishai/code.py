@@ -166,6 +166,8 @@ def parse_adjective(words):
         "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm",
         "hungry": "hungry", "full": "full", "busy": "busy", "free": "free", "tired": "tired", "rested": "rested", "guilty": "guilty", "innocent": "innocent", "clean": "clean", "dirty": "dirty",
         "excited": "excited", "bored": "bored", "proud": "proud", "ashamed": "ashamed", "hopeful": "hopeful", "hopeless": "hopeless", "relaxed": "relaxed", "nervous": "nervous", "confident": "confident", "shy": "shy", "kind": "kind", "cruel": "cruel", "brave": "brave", "cowardly": "cowardly", "smart": "smart", "foolish": "foolish", "lazy": "lazy", "hardworking": "hardworking", "polite": "polite", "rude": "rude", "generous": "generous", "greedy": "greedy", "quiet": "quiet", "loud": "loud", "careful": "careful", "careless": "careless", "fast": "fast", "slow": "slow", "heavy": "heavy", "light": "light", "wet": "wet", "dry": "dry", "lonely": "lonely", "surprised": "surprised", "curious": "curious", "jealous": "jealous", "thirsty": "thirsty", "injured": "injured", "infected": "infected", "feverish": "feverish",
+        **{w: w for w in ("lucky", "unlucky", "famous", "safe", "popular", "helpful",
+                          "trusted", "important")},
         "alive": "live",
         "dead": "die"
     }
@@ -841,7 +843,8 @@ def parse_wh(words):
 
 POSSESSIVE = {"i": "my", "you": "your", "he": "his", "she": "her",
               "it": "its", "we": "our", "they": "their"}
-ADJECTIVE_OF = {"die": "dead", "live": "alive", "happy": "happy", "sad": "sad",
+ADJECTIVE_OF = {**{w: w for w in ("lucky", "unlucky", "famous", "safe", "popular", "helpful", "trusted", "important")},
+                "die": "dead", "live": "alive", "happy": "happy", "sad": "sad",
                 "awake": "awake", "asleep": "asleep", "rich": "rich", "poor": "poor", "tall": "tall", "short": "short", "young": "young", "old": "old", "sick": "sick", "healthy": "healthy", "strong": "strong", "weak": "weak", "angry": "angry", "calm": "calm",
                 "hungry": "hungry", "full": "full", "busy": "busy", "free": "free", "tired": "tired", "rested": "rested", "guilty": "guilty", "innocent": "innocent", "clean": "clean", "dirty": "dirty",
                 "excited": "excited", "bored": "bored", "proud": "proud", "ashamed": "ashamed", "hopeful": "hopeful", "hopeless": "hopeless", "relaxed": "relaxed", "nervous": "nervous", "confident": "confident", "shy": "shy", "kind": "kind", "cruel": "cruel", "brave": "brave", "cowardly": "cowardly", "smart": "smart", "foolish": "foolish", "lazy": "lazy", "hardworking": "hardworking", "polite": "polite", "rude": "rude", "generous": "generous", "greedy": "greedy", "quiet": "quiet", "loud": "loud", "careful": "careful", "careless": "careless", "fast": "fast", "slow": "slow", "heavy": "heavy", "light": "light", "wet": "wet", "dry": "dry", "lonely": "lonely", "surprised": "surprised", "curious": "curious", "jealous": "jealous", "thirsty": "thirsty", "injured": "injured", "infected": "infected", "feverish": "feverish"}

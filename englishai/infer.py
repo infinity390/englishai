@@ -43,6 +43,14 @@ class Condition:
         )
 
 
+class Taught:
+    """A rule the user taught: conditions, conclusions, variables that must differ."""
+
+    def __init__(self, conditions, conclusions, distinct=()):
+        self.conditions, self.conclusions = list(conditions), list(conclusions)
+        self.distinct = tuple(distinct)
+
+
 # ---------------------------------------------------------------------------
 # Rule language
 #
@@ -355,6 +363,7 @@ class Table:
     MAX_ROUNDS = 100
     MAX_DEPTH = 2          # how far RULES may nest "x knows that x knows that ..."
     LIMIT = 5              # how deeply a told statement may nest
+    _settled = None        # the last state at which reasoning was complete
     last_error = None      # why the latest context() call returned None
 
     # attributes derived from the rules; never mutated, so shared between copies
@@ -1144,6 +1153,8 @@ class Table:
                 x = self._find(x)
                 if any(x in self._targets(o, term.name) for o in owners):
                     return True
+                if all(x in self._targets(o, "!" + term.name) for o in owners):
+                    return False
                 return None
             p = self.create_node(eq.children[0], create)
             q = self.create_node(eq.children[1], create)
@@ -1172,7 +1183,9 @@ class Table:
             b = self.create_node(eq.children[1], create)
             if a is None or b is None:
                 return None
-            return True if self._find(b) in self._targets(a, eq.name) else None
+            if self._find(b) in self._targets(a, eq.name):
+                return True
+            return False if self._find(b) in self._targets(a, "!" + eq.name) else None
 
         return None
 
@@ -1180,9 +1193,9 @@ class Table:
     # rule engine
     # ------------------------------------------------------------------
     def _bind(self, eq, env):
-        for var, ident in env.items():
-            eq = replace(eq, TreeNode(var), TreeNode(f"d_{ident}"))
-        return eq
+        if not eq.children:
+            return TreeNode(f"d_{env[eq.name]}") if eq.name in env else eq
+        return TreeNode(eq.name, [self._bind(c, env) for c in eq.children])
 
     def _answers(self, body, env):
         body_vars = self._expr_vars(body)
@@ -1233,13 +1246,155 @@ class Table:
         names = set()
 
         def walk(node):
-            if node.name == "not":
-                return False
+            if node.name == "not" or (node.name in self.attitudes and len(node.children) == 2):
+                return False          # beliefs are not kept in attr / rel
             if node.children and node.name != "equal":
                 names.add(node.name)
             return all(walk(c) for c in node.children)
 
         return frozenset(names) if walk(rule.expr) else frozenset()
+
+    def _candidates(self, rule, ids):
+        """Which entities can possibly make this rule's condition true?
+
+        Narrows each variable using the facts already held, so a rule such as
+        "IF x is a dog" only visits dogs.  It only ever removes bindings for
+        which the outermost condition could not be True.
+        """
+        if not (isinstance(rule, Condition) and not rule.false and not rule.unknown):
+            return frozenset()
+        names = set()
+
+        def walk(node):
+            if node.name == "not" or (node.name in self.attitudes and len(node.children) == 2):
+                return False          # beliefs are not kept in attr / rel
+            if node.children and node.name != "equal":
+                names.add(node.name)
+            return all(walk(c) for c in node.children)
+
+        return frozenset(names) if walk(rule.expr) else frozenset()
+
+    def _candidates(self, rule, ids):
+        """Which entities can possibly make this rule's condition true?
+
+        Narrows each variable using the facts already held, so a rule such as
+        "IF x is a dog" only visits dogs.  It only ever removes bindings for
+        which the outermost condition could not be True.
+        """
+        if isinstance(rule, Taught):       # every condition in the chain narrows
+            pools, node = {}, rule
+            while isinstance(node, Condition):
+                for var, found in self._candidates(
+                        Condition(node.expr, node.true), ids).items():
+                    pools[var] = [i for i in pools.get(var, found) if i in found]
+                node = node.true[0] if node.true else None
+            return pools
+        if not (isinstance(rule, Condition) and not rule.false and not rule.unknown):
+            return {}
+        expr = rule.expr
+        live = [(i, self.table_entry_list[i]) for i in ids if i in self.table_entry_list]
+
+        def is_var(n):
+            return not n.children and n.name in ALL_VARS
+
+        pools = {}
+        if expr.name == "equal" and len(expr.children) == 2:
+            split = self._split_rel(expr)
+            if split:
+                member, term = split
+                owner, key = term.children[0], term.name
+                holders = [(i, e) for i, e in live if e.rel.get(key)]
+                if is_var(owner):
+                    pools[owner.name] = [i for i, _ in holders]
+                if is_var(member):
+                    found = {self._find(t) for _, e in holders for t in e.rel[key]}
+                    pools[member.name] = [i for i in ids if i in found]
+            else:
+                for side in expr.children:        # x's father needs an x with one
+                    if (side.name in self.functions and len(side.children) == 1
+                            and is_var(side.children[0])):
+                        pools[side.children[0].name] = [
+                            i for i, e in live if side.name in e.attr]
+                for a, b in (expr.children, expr.children[::-1]):
+                    if is_var(a) and not b.children and not is_var(b):
+                        pools[a.name] = self._resolve(b)
+        elif expr.name != "not" and expr.name not in self.attitudes:
+            if len(expr.children) == 1 and is_var(expr.children[0]):
+                pools[expr.children[0].name] = [
+                    i for i, e in live if e.attr.get(expr.name) == "true"]
+            elif len(expr.children) == 2 and is_var(expr.children[0]):
+                pools[expr.children[0].name] = [
+                    i for i, e in live if e.rel.get(expr.name)]
+        return pools
+
+    def solve(self, conditions, distinct=()):
+        """Every way to fill the variables so that all conditions are True.
+
+        A join: the condition with the fewest unfilled variables goes next, and
+        a partial answer that fails is never extended.
+        """
+        ids = list(self.table_entry_list)
+        found = []
+
+        def extend(env, left):
+            if not left:
+                found.append(env)
+                return
+            expr = min(left, key=lambda c: len(self._expr_vars(c) - set(env)))
+            rest = [c for c in left if c is not expr]
+            free = sorted(self._expr_vars(expr) - set(env))
+            bound = self._bind(expr, env)
+            pools = self._candidates(Condition(bound, [True]), ids) if free else {}
+            for combo in itertools.product(*(pools.get(v, ids) for v in free)):
+                new = {**env, **dict(zip(free, combo))}
+                if any(a in new and b in new and self._find(new[a]) == self._find(new[b])
+                       for a, b in distinct):
+                    continue
+                if self._eval(self._bind(expr, new)) is True:
+                    extend(new, rest)
+
+        extend({}, list(conditions))
+        return found
+
+    def matches(self, conditions, distinct=()):
+        """solve() after reasoning; each answer is {variable: term or None}."""
+        snap = self._snapshot()
+        try:
+            self._propagate()
+            out = []
+            for env in self.solve(conditions, distinct):
+                named = {v: self._term_for(i) or next(iter(self._terms_of(i)), None)
+                         for v, i in env.items()}
+                if named not in out:
+                    out.append(named)
+            return out
+        except (Contradiction, RuntimeError):
+            return []
+        finally:
+            self._restore(snap)
+
+    def add_rule(self, alternatives, conclusions, distinct=()):
+        """Learn "if (any one list of conditions) then (all conclusions)".
+
+        Returns True, or False if it contradicts the facts held (nothing changes).
+        """
+        rules = [(Taught(c, conclusions, distinct), [], frozenset()) for c in alternatives]
+        snap, old = self._snapshot(), self.inference_rules
+        try:
+            trees = [t for c in alternatives for t in c] + list(conclusions)
+            while trees:                       # named people must exist
+                node = trees.pop()
+                trees.extend(node.children)
+                if not node.children and node.name in NAMES | {"i", "you"}:
+                    self.create_node(node, CREATE_ALL)
+            # a new list: copies of this table (for undo) keep the old one
+            self.inference_rules = old + rules
+            self._propagate()
+            return True
+        except (Contradiction, RuntimeError):
+            self.inference_rules = old
+            self._restore(snap)
+            return False
 
     def _present_keys(self):
         keys = set()
@@ -1255,6 +1410,9 @@ class Table:
     def _propagate(self):
         # NOTE: product(ids, repeat=len(variables)) grows as n**k, so rules
         # with many variables get slow on large tables.
+        settled = (self._signature(), self.max_depth, id(self.inference_rules))
+        if settled == self._settled:
+            return
         for _ in range(self.MAX_ROUNDS):
             self._apply_distinct()
             before = self._signature()
@@ -1263,12 +1421,25 @@ class Table:
             for rule, variables, needed in self.inference_rules:
                 if not needed <= present:
                     continue
-                for combo in itertools.product(ids, repeat=len(variables)):
+                if isinstance(rule, Taught):
+                    for env in self.solve(rule.conditions, rule.distinct):
+                        for conclusion in rule.conclusions:
+                            if all(i in self.table_entry_list for i in map(self._find, env.values())):
+                                self._assert_expr(self._bind(conclusion, env), True, CREATE_LINK)
+                    continue
+                pools, node = {}, rule
+                while variables and isinstance(node, Condition):
+                    for var, some in self._candidates(node, ids).items():
+                        pools[var] = [i for i in pools.get(var, some) if i in some]
+                    # only a lone nested test can be used: other actions need all x
+                    node = node.true[0] if len(node.true) == 1 else None
+                for combo in itertools.product(*(pools.get(v, ids) for v in variables)):
                     if any(i not in self.table_entry_list for i in combo):
                         continue
                     self.process_rule(rule, dict(zip(variables, combo)))
             if self._signature() == before:
                 self._check_negations()
+                self._settled = (before, self.max_depth, id(self.inference_rules))
                 return
         raise RuntimeError("rules did not reach a fixed point")
 

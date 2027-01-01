@@ -205,6 +205,11 @@ def split_clauses(text, ask=None):
     if " because " in f" {text} ":
         raise Unclear("i cannot store reasons; tell me the two facts one at a time")
 
+    # "i killed my brother, bob": bob is the brother, not a second victim
+    m = re.search(rf"\b(my|your|\w+'s) ({ONE})(?: ,)? (\w+)$", text)
+    if m and m[3] in NAMES and text[:m.start()].strip():
+        return [f"{m[3]} is {m[1]} {m[2]}", f"{text[:m.start()]}{m[3]}"]
+
     words = text.split()
     for i, word in enumerate(words):
         if word not in ("and", "but", ",", "while", "although"):

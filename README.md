@@ -64,6 +64,42 @@ In what you type, "i" means you and "you" means the program.
 | `reset` | Forget everything |
 | `bye` | Leave (`exit` and `quit` also work) |
 
+## Reasoning features
+
+```
+you> if someone is rich then they are happy
+you> john is not happy
+you> is john rich          ->  no.
+you> why                   ->  no, because you told me: ...
+you> what if bob is rich   ->  lists what would follow; stores nothing
+you> if bob were rich, would he be happy?
+```
+
+- **Why:** replays your statements and keeps only those the answer needs. It shows one sufficient set, not every possible proof. It gets slower as you tell it more.
+- **Conflicts:** a rejected statement is reported with the earlier statements it clashes with.
+- **Taught rules:** see below.
+- **Goals:** `what would make john happy` lists the missing conditions (descriptions only).
+- **Pronouns:** `he` and `she` can point back to an earlier message; it asks when unsure.
+
+### Rules
+
+| Shape | Example |
+|---|---|
+| if / when, with or without `then` | `if a girl has a husband she is happy` |
+| conclusion first | `every girl is happy if she has a husband` |
+| who | `anyone who has a rich friend is happy` |
+| plural | `girls who have a husband are happy` |
+| and, or, not | `if someone is rich or tall and not sad then they are happy` |
+| objects | `if someone has killed a rich man then they are sad` |
+| two people | `if someone is someone else's friend then they trust the other` |
+| beliefs | `if john thinks that mary is dead then john is sad` |
+
+- As a subject, `someone` is always the same person. As an object, `somebody` is a further person (possibly the same one). `someone else` is always different.
+- The chatbot repeats each rule back with variables, so you can check what it understood.
+- `not` means *known* to be false.
+- Refused, with a reason: `unless`, "this or that" conclusions, "has no ...", conclusions that invent an unnamed person, and tests for lying.
+- The grammar lives in `rulelang.py`. It knows a fixed set of words; it is not free-form English.
+
 ## The `answer` function
 
 `answer(text, return_table=False)`
@@ -137,7 +173,7 @@ is mary alive              ->  None
 englishai.test()     # returns True if everything passes
 ```
 
-This runs the unit tests in `test_englishai.py` and the question list in `big_tests.py`.
+This runs the bug, rule and reasoning checks, and the question list in `big_tests.py`.
 
 ## Files
 
@@ -150,6 +186,8 @@ This runs the unit tests in `test_englishai.py` and the question list in `big_te
 | `rules.txt` | Family, gender, life and death rules |
 | `ai.py` | `answer` and "who" sentences |
 | `chat.py` | Chatbot |
+| `rulelang.py` | Grammar for rules |
+| `reasoning.py` | Explanations, conflicts, taught rules, what-if |
 | `testing.py` | `test()` |
 
 ## Extending it
@@ -173,5 +211,4 @@ Run `englishai.test()` after any change.
 - There is no sense of time, so a belief cannot change later.
 - A "delusion" is treated as any false belief.
 - Nothing is saved when the program closes.
-- It cannot yet explain why it gave an answer.
 - It slows down as the number of people grows, because rules are tried on every combination.
